@@ -5,8 +5,8 @@ After=network.target
 [Service]
 User=arex
 Group=arex
-WorkingDirectory=/opt/arex
-ExecStart=/usr/bin/dotnet /opt/arex/ArexQuestionnaire.dll
+WorkingDirectory=/opt/arex/app
+ExecStart=/usr/bin/dotnet /opt/arex/app/ArexQuestionnaire.dll
 EnvironmentFile=/etc/arex/arex.env
 Restart=on-failure
 UMask=0077

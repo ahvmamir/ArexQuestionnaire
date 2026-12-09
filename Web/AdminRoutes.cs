@@ -7,15 +7,6 @@ internal static partial class AdminRoutes
 {
     internal static void Map(WebApplication app)
     {
-        app.MapGet("/dashboard", Dashboard).RequireAuthorization("Admin");
-        app.MapGet("/employees", Employees).RequireAuthorization("Admin");
-        app.MapPost("/employees", CreateEmployee).RequireAuthorization("Admin");
-        app.MapPost("/employees/{id:int}/{action}", UpdateEmployee).RequireAuthorization("Admin");
-        app.MapGet("/questions", Questions).RequireAuthorization("Admin");
-        app.MapPost("/questions/save", SaveQuestion).RequireAuthorization("Admin");
-        app.MapGet("/questions/history", QuestionHistory).RequireAuthorization("Admin");
-        app.MapPost("/questions/change-order", ChangeOrder).RequireAuthorization("Admin");
-        app.MapPost("/questions/publish", Publish).RequireAuthorization("Admin");
         app.MapGet("/report", Reports).RequireAuthorization("Admin");
         app.MapGet("/report/{kind}", Report).RequireAuthorization("Admin");
     }

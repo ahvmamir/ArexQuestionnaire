@@ -22,7 +22,11 @@ var database = Path.Combine(directory, "arex.db");
 builder.Services.AddDbContext<SurveyDb>(options => options.UseSqlite($"Data Source={database}"));
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(options =>
 {
-    options.Events.OnValidatePrincipal = EmployeeAccess.Validate;
+    options.Events.OnValidatePrincipal = context =>
+    {
+        if (context.Principal?.IsInRole("Admin") != true) context.RejectPrincipal();
+        return Task.CompletedTask;
+    };
     options.LoginPath = "/login";
     options.Events.OnRedirectToLogin = context =>
     {
@@ -37,7 +41,7 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
     };
     options.Cookie.SecurePolicy = builder.Environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
 });
-builder.Services.AddAuthorization(options => { options.AddPolicy("Staff", policy => policy.RequireRole("Staff")); options.AddPolicy("Admin", policy => policy.RequireRole("Admin")); });
+builder.Services.AddAuthorization(options => { options.AddPolicy("Admin", policy => policy.RequireRole("Admin")); });
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = 429;
@@ -67,18 +71,6 @@ app.UseStaticFiles();
 app.UseAuthentication();
 app.UseRateLimiter();
 app.UseAuthorization();
-app.Use(async (context, next) =>
-{
-    if (context.User.HasClaim("must-change", "yes") &&
-        !new[] { "/password", "/logout", "/api/v1/csrf" }.Contains(context.Request.Path.Value, StringComparer.OrdinalIgnoreCase) &&
-        !context.Request.Path.StartsWithSegments("/survey"))
-    {
-        if (context.Request.Path.StartsWithSegments("/api")) context.Response.StatusCode = 403;
-        else context.Response.Redirect("/password");
-        return;
-    }
-    await next(context);
-});
 app.Use(async (context, next) =>
 {
     if (HttpMethods.IsPost(context.Request.Method) &&

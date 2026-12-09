@@ -39,10 +39,8 @@ internal static class WebPages
     internal static IResult Panel(HttpContext context, IAntiforgery csrf, string title, string body, int status = 200)
     {
         context.Response.Headers["Referrer-Policy"] = "same-origin";
-        (string Path, string Label)[] menu = context.User.IsInRole("Admin")
-            ? [("/dashboard", "داشبورد"), ("/employees", "کارمندان"), ("/participants/new", "افزودن دانشجو"),
-                ("/participants", "دانشجوها"), ("/questions", "پرسش‌ها"), ("/report", "گزارش")]
-            : [("/participants/new", "ثبت دانشجو"), ("/participants", "سوابق ثبت")];
+        (string Path, string Label)[] menu =
+            [("/participants/new", "افزودن دانشجو"), ("/participants", "سوابق ثبت"), ("/report", "گزارش")];
         var home = menu[0].Path;
         var links = string.Concat(menu.Select(item =>
             $"<a href='{item.Path}' {(context.Request.Path.Value == item.Path ? "aria-current='page'" : "")} data-icon='{NavigationIcon(item.Path)}'>{item.Label}</a>"));

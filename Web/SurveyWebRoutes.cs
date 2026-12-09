@@ -16,21 +16,14 @@ internal static partial class WebRoutes
 
     }
 
-    private static async Task<IResult> List(HttpContext context, IAntiforgery csrf, RegistrationService service, SurveyDb db)
+    private static async Task<IResult> List(HttpContext context, IAntiforgery csrf, RegistrationService service)
     {
         var query = context.Request.Query;
         var search = RegistrationService.Digits(query["q"].ToString().Trim());
         var filter = query["status"].ToString();
-        int? employee = context.User.IsInRole("Admin") && int.TryParse(query["employee"], out var id) ? id : EmployeeAccess.Id(context.User);
-        var records = (await service.ListAsync(employee)).Where(row =>
+        var records = (await service.ListAsync()).Where(row =>
             (search.Length == 0 || row.FullName.Contains(search, StringComparison.OrdinalIgnoreCase) || row.Phone.Contains(search)) &&
             (filter.Length == 0 || filter == Status(row))).ToArray();
-        var isAdmin = context.User.IsInRole("Admin");
-        var employeeOptions = await db.Employees.AsNoTracking().Where(row => isAdmin || row.Id == employee)
-            .Select(row => new { row.Id, row.FirstName, row.LastName }).OrderBy(row => row.LastName).ToListAsync();
-        var employeeNames = employeeOptions.ToDictionary(row => row.Id, row => row.FirstName + " " + row.LastName);
-        var employeeFilter = isAdmin ? "<label>ثبت‌کننده<select name='employee'><option value=''>همه</option>" +
-            string.Concat(employeeOptions.Select(row => $"<option value='{row.Id}' {(employee == row.Id ? "selected" : "")}>{E(row.FirstName + " " + row.LastName)}</option>")) + "</select></label>" : "";
         var rows = string.Concat(records.Select(person =>
         {
             var retry = person.CanRetry
@@ -38,16 +31,13 @@ internal static partial class WebRoutes
                 : "";
             var state = person.Completed ? "تکمیل شده" : person.Expires <= DateTime.UtcNow ? "منقضی" : "در انتظار پاسخ";
             var rowAction = RowAction($"/participants/{person.Id}", $"جزئیات {person.FullName}");
-            var registrar = person.EmployeeId is { } employeeId && employeeNames.TryGetValue(employeeId, out var employeeName)
-                ? employeeName : "بدون کارمند ثبت‌کننده";
-            return $"<tr{rowAction}><td>{E(person.FullName)}</td><td class='phone-cell'><bdi dir='ltr'>{E(person.Phone)}</bdi></td><td>{E(registrar)}</td><td><span class='status' data-state='{Status(person)}'>{state}</span></td><td>{E(person.Delivery)}{retry}</td></tr>";
+            return $"<tr{rowAction}><td>{E(person.FullName)}</td><td class='phone-cell'><bdi dir='ltr'>{E(person.Phone)}</bdi></td><td><span class='status' data-state='{Status(person)}'>{state}</span></td><td>{E(person.Delivery)}{retry}</td></tr>";
         }));
 
-        if (rows.Length == 0) rows = "<tr><td class='empty' colspan='5'>دانشجویی برای نمایش پیدا نشد.</td></tr>";
-        var table = $"<div class='table'><table><thead><tr><th>نام</th><th>موبایل</th><th>کارمند ثبت‌کننده</th><th>پرسشنامه</th><th>پیامک</th></tr></thead><tbody>{rows}</tbody></table></div>";
-        return Panel(context, csrf, context.User.IsInRole("Admin") ? "دانشجوها" : "سوابق ثبت",
-            Filters("/participants", query["q"], filter, [("completed", "پاسخ داده‌شده"), ("pending", "در انتظار پاسخ"), ("expired", "منقضی")],
-                employeeFilter) +
+        if (rows.Length == 0) rows = "<tr><td class='empty' colspan='4'>دانشجویی برای نمایش پیدا نشد.</td></tr>";
+        var table = $"<div class='table'><table><thead><tr><th>نام</th><th>موبایل</th><th>پرسشنامه</th><th>پیامک</th></tr></thead><tbody>{rows}</tbody></table></div>";
+        return Panel(context, csrf, "سوابق ثبت",
+            Filters("/participants", query["q"], filter, [("completed", "پاسخ داده‌شده"), ("pending", "در انتظار پاسخ"), ("expired", "منقضی")]) +
             $"<p>{records.Length} دانشجو</p>" + table);
     }
 
@@ -130,7 +120,7 @@ internal static partial class WebRoutes
         var form = Form(csrf, context, "/participants", Field("firstName", "نام", value: input?.FirstName, maxLength: 100) +
             Field("lastName", "نام خانوادگی", value: input?.LastName, maxLength: 100) +
             Field("phone", "شماره موبایل", "tel", input?.PhoneNumber), "ثبت و ارسال دعوت");
-        return Panel(context, csrf, "ثبت دانشجو", $"<div data-registration>{notice}{form}</div>", status == 201 ? 200 : status);
+        return Panel(context, csrf, "افزودن دانشجو", $"<div data-registration>{notice}{form}</div>", status == 201 ? 200 : status);
     }
 
     internal static string Status(ParticipantSummary row) => row.Completed ? "completed" : row.Expires <= DateTime.UtcNow ? "expired" : "pending";

@@ -60,54 +60,37 @@ def enroll(client, name, phone):
     return re.search(rb"href='(/survey/[A-F0-9]+)'", html)[1].decode()
 
 
-admin, path = sign_in(args.admin, admin_password)
-assert path == "/dashboard"
-for national_id, phone, name in [("0000000001", "09000000001", "FirstTest"), ("0000000002", "09000000002", "SecondTest")]:
-    submit(admin, "/employees", {"first": name, "last": "Synthetic", "nationalId": national_id, "phone": phone})
+from concurrent.futures import ThreadPoolExecutor
 
-employee, path = sign_in("0000000001", "0000000001")
-assert path == "/password"
-assert request(employee, "/participants")[1] == "/password"
-submit(employee, "/password", {"password": "1234567", "confirm": "1234567"}, status=400)
-submit(employee, "/password", {"password": "001234567", "confirm": "001234567"})
-old = enroll(employee, "OldInvite", "09000001001")
-other, path = sign_in("0000000002", "0000000002")
-assert path == "/password"
-submit(other, "/password", {"password": "00987654", "confirm": "00987654"})
-assert b"OldInvite" not in request(other, "/participants")[0]
-assert b"OldInvite" in request(employee, "/participants")[0]
-assert b"OldInvite" in request(admin, "/participants")[0]
-request(employee, "/employees", 403)
-request(employee, "/report/students?format=xlsx", 403)
-
-questions = request(admin, "/questions")[0]
-question = fields(questions, "/questions/save")
-submit(admin, "/questions/save", {"title": "Synthetic versioned question", "options": "First\nSecond"}, "/questions")
-submit(admin, "/questions/publish", page="/questions")
-new = enroll(admin, "NewInvite", "09000001002")
+devices = [sign_in(args.admin, admin_password) for _ in range(3)]
+assert all(path == "/participants/new" for _, path in devices)
+admin = devices[0][0]
+submit(browser(), "/login", {"username": "0000000001", "password": "0000000001"}, status=401)
+for path in ("/dashboard", "/employees", "/questions", "/report/employees"):
+    request(admin, path, 404)
+with ThreadPoolExecutor(max_workers=3) as pool:
+    invitations = list(pool.map(
+        lambda item: enroll(item[1][0], f"StudentTest{item[0]}", f"0900000100{item[0]}"),
+        enumerate(devices, 1),
+    ))
+submit(devices[1][0], "/participants",
+       {"firstName": "Duplicate", "lastName": "Synthetic", "phone": "09000001001"},
+       "/participants/new", status=409)
 guest = browser()
-for path, count in [(old, 6), (new, 7)]:
+for path in invitations:
     page = request(guest, path)[0]
     options = dict(re.findall(rb"name='(q\d+)' value='([^']+)'", page))
-    assert len(options) == count
+    assert len(options) == 6
     answers = {key.decode(): value.decode() for key, value in options.items()}
     markup, _ = submit(guest, path, dict(year="1380", major="Math", degree="BS", job="Student", **answers))
     assert b"t.me/dollarclub_arex" in markup
 
-dashboard = request(admin, "/dashboard")[0]
-assert b"status=completed" in dashboard and b"report/answers?version=1" in dashboard
-assert b"OldInvite" in request(admin, "/participants?status=completed")[0]
 xlsx = request(admin, "/report/students?status=completed&format=xlsx")[0]
 with zipfile.ZipFile(io.BytesIO(xlsx)) as archive:
-    assert b"OldInvite" in archive.read("xl/sharedStrings.xml")
-    assert b"NewInvite" in archive.read("xl/sharedStrings.xml")
+    assert all(f"StudentTest{i}".encode() in archive.read("xl/sharedStrings.xml") for i in range(1, 4))
 if args.pdf:
-    assert request(admin, "/report/answers?version=1&format=pdf")[0].startswith(b"%PDF-")
-submit(admin, "/employees/1/reset", page="/employees")
-assert request(employee, "/participants")[1] == "/login"
-employee, path = sign_in("0000000001", "0000000001")
-assert path == "/password"
-submit(admin, "/employees/1/toggle", page="/employees")
-assert request(employee, "/password")[1] == "/login"
-print("PASS: role boundaries, password reset and revocation, invitations, versioned answers and reports")
-
+    assert request(admin, "/report/answers?format=pdf")[0].startswith(b"%PDF-")
+submit(devices[1][0], "/logout", page="/participants")
+assert request(devices[1][0], "/participants")[1] == "/login"
+assert request(admin, "/participants")[1] == "/participants"
+print("PASS: three sessions, concurrent registration, duplicate rejection, fixed survey, report and independent logout")

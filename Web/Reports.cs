@@ -13,7 +13,7 @@ internal static partial class AdminRoutes
     private static IResult Reports(HttpContext context, IAntiforgery csrf)
     {
         (string Label, string Url)[] reports =
-            [("وضعیت دانشجوها", "/report/students"), ("عملکرد کارمندان", "/report/employees"), ("پاسخ پرسش‌ها", "/report/answers")];
+            [("وضعیت دانشجوها", "/report/students"), ("پاسخ پرسش‌ها", "/report/answers")];
         var rows = string.Concat(reports.Select(report =>
             $"<tr{RowAction(report.Url, report.Label)}><td>{E(report.Label)}</td><td class='row-indicator' aria-hidden='true'>‹</td></tr>"));
         return Panel(context, csrf, "گزارش", $"<div class='table'><table><thead><tr><th>گزارش</th><th aria-label='عملیات'></th></tr></thead><tbody>{rows}</tbody></table></div>");
@@ -24,9 +24,8 @@ internal static partial class AdminRoutes
     {
         var query = context.Request.Query;
         var filter = query["status"].ToString();
-        int? employee = int.TryParse(query["employee"], out var employeeId) ? employeeId : null;
         int? question = int.TryParse(query["question"], out var questionIndex) && questionIndex >= 0 ? questionIndex : null;
-        if (kind is not ("students" or "employees" or "answers")) return Results.NotFound();
+        if (kind is not ("students" or "answers")) return Results.NotFound();
         var versions = kind == "answers"
             ? await db.Questionnaires.AsNoTracking().Where(row => row.Published).OrderByDescending(row => row.Id).ToListAsync()
             : [];
@@ -34,7 +33,7 @@ internal static partial class AdminRoutes
         var snapshot = versions.Find(row => row.Id == version);
         if (kind == "answers" && version != 0 && snapshot is null) return Results.NotFound();
 
-        var students = kind is "students" or "employees" ? await service.ListAsync(employee) : [];
+        var students = kind is "students" ? await service.ListAsync() : [];
         var report = kind switch
         {
             "students" => new ReportTable("وضعیت دانشجوها", ["نام و نام خانوادگی", "موبایل", "وضعیت پاسخ", "وضعیت پیامک"],
@@ -44,7 +43,6 @@ internal static partial class AdminRoutes
                         "completed" => "پاسخ داده‌شده", "expired" => "منقضی", _ => "در انتظار پاسخ"
                     }, row.Delivery
                 }).ToArray()),
-            "employees" => await EmployeeReport(db, employee, students),
             _ => await AnswerReport(service, snapshot, question)
         };
         var export = query["format"].ToString();
@@ -93,7 +91,7 @@ internal static partial class AdminRoutes
             finally { PdfSlots.Release(); }
         }
         var route = "/report/" + kind;
-        var arguments = $"{route}?version={version}&employee={employee}&question={question}&status={Uri.EscapeDataString(filter)}";
+        var arguments = $"{route}?version={version}&question={question}&status={Uri.EscapeDataString(filter)}";
         var controls = kind == "answers" ?
             $"<form class='filters' action='{route}'><label>نسخه<select name='version'><option value='0'>نسخهٔ اولیه</option>" +
             string.Concat(versions.Select(row => $"<option value='{row.Id}' {(version == row.Id ? "selected" : "")}>نسخه {row.Id}</option>")) +

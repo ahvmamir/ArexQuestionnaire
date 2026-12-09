@@ -1,0 +1,31 @@
+name: Build Arex Linux package
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Publish and package
+        run: |
+          dotnet publish ArexQuestionnaire.csproj -c Release -o "$RUNNER_TEMP/arex"
+          rm -rf "$RUNNER_TEMP/arex/data"
+          rm -f "$RUNNER_TEMP/arex/appsettings.Development.json"
+          mkdir -p "$RUNNER_TEMP/artifact"
+          tar -czf "$RUNNER_TEMP/artifact/arex-linux.tar.gz" -C "$RUNNER_TEMP/arex" .
+          cd "$RUNNER_TEMP/artifact"
+          sha256sum arex-linux.tar.gz > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arex-linux
+          path: ${{ runner.temp }}/artifact/
+          if-no-files-found: error
+          retention-days: 7
