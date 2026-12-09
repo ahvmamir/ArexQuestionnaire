@@ -1,0 +1,18 @@
+bin/
+obj/
+data/
+.vs/
+*.user
+
+# Local configuration, credentials, and runtime state. The example env file is tracked.
+.env
+.env.*
+*.env
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.pfx
+*.pem
+*.key

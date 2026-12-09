@@ -1,0 +1,18 @@
+[Unit]
+Description=Arex questionnaire
+After=network.target
+
+[Service]
+User=arex
+Group=arex
+WorkingDirectory=/opt/arex
+ExecStart=/usr/bin/dotnet /opt/arex/ArexQuestionnaire.dll
+EnvironmentFile=/etc/arex/arex.env
+Restart=on-failure
+UMask=0077
+NoNewPrivileges=true
+StateDirectory=arex
+ReadWritePaths=/var/lib/arex
+
+[Install]
+WantedBy=multi-user.target

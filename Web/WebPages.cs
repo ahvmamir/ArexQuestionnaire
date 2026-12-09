@@ -1,0 +1,85 @@
+using System.Net;
+using Microsoft.AspNetCore.Antiforgery;
+
+internal static class WebPages
+{
+    internal static string E(string? value) => WebUtility.HtmlEncode(value ?? "");
+    internal static string RowAction(string destination, string label) =>
+        $" data-row-href='{E(destination)}' tabindex='0' aria-label='{E(label)}'";
+
+    internal static string Field(string name, string label, string type = "text", string? value = null, int maxLength = 120) =>
+        $"<label>{E(label)}<input name='{name}' type='{type}' value='{E(value)}' maxlength='{maxLength}' required></label>";
+    internal static string Form(IAntiforgery csrf, HttpContext context, string path, string fields, string button, bool customButton = false)
+    {
+        var tokens = csrf.GetAndStoreTokens(context);
+        return $"<form method='post' action='{E(path)}'><input type='hidden' name='{E(tokens.FormFieldName)}' value='{E(tokens.RequestToken)}'>{fields}{(customButton ? "" : $"<button>{E(button)}</button>")}</form>";
+    }
+    internal static IResult SurveyForm(IAntiforgery csrf, HttpContext context, string token, Question[] questions, IFormCollection? previous = null)
+    {
+        var fields = "<section data-step><h2>اطلاعات شما</h2>" +
+            Field("year", "سال تولد شمسی", value: previous?["year"]) + Field("major", "رشته تحصیلی", value: previous?["major"], maxLength: 150) +
+            Field("degree", "مقطع", value: previous?["degree"]) + Field("job", "شغل", value: previous?["job"], maxLength: 150) + "</section>";
+        fields += string.Concat(questions.Select((question, index) => $"<section data-step><fieldset><legend>{E(question.Title)}</legend>" +
+            string.Concat(question.Options.Select(option =>
+                $"<label class='option'><input type='radio' name='q{index}' value='{E(option.Code)}' required {(previous?[$"q{index}"].ToString() == option.Code ? "checked" : "")}>{E(option.Label)}</label>")) + "</fieldset></section>"));
+        fields += "<section data-step><h2>مرور و ثبت نهایی</h2><p>پیش از ثبت نهایی، پاسخ‌ها را بررسی کنید.</p><ol data-review></ol></section>";
+        fields += "<div class='step-actions' hidden><button type='button' data-prev>قبلی</button><button type='button' data-next>بعدی</button><button type='submit' data-submit>ثبت پاسخ‌ها</button></div><noscript><button type='submit'>ثبت پاسخ‌ها</button></noscript>";
+        var note = previous is null ? "" : "<p role='alert'>سال تولد و همه فیلدها و پاسخ‌ها را بررسی کنید.</p>";
+        var progress = $"<div class='progress' hidden aria-live='polite'><span></span><progress max='{questions.Length + 2}' value='1'></progress></div>";
+        return Page("پرسشنامه آرکس تیم", $"<div id='wizard'>{progress}{note}{Form(csrf, context, $"/survey/{token}", fields, "ثبت پاسخ‌ها", customButton: true)}</div>", previous is null ? 200 : 400);
+    }
+    internal static IResult? SurveyState(InvitationState? person)
+    {
+        if (person is null || person.Expires <= DateTime.UtcNow)
+            return Page("لینک در دسترس نیست", "<p>لینک نامعتبر است یا مهلت آن پایان یافته است.</p>", 404);
+        return !person.Completed ? null : Page("پاسخ‌های شما ثبت شد",
+            string.Concat(SurveyContent.Completion.Split('\n').Select(line => $"<p>{E(line)}</p>")) +
+            "<a class='button' data-icon='forward' href='https://t.me/dollarclub_arex' rel='noreferrer'>بیا اینجا</a>");
+    }
+    internal static IResult Panel(HttpContext context, IAntiforgery csrf, string title, string body, int status = 200)
+    {
+        context.Response.Headers["Referrer-Policy"] = "same-origin";
+        (string Path, string Label)[] menu = context.User.IsInRole("Admin")
+            ? [("/dashboard", "داشبورد"), ("/employees", "کارمندان"), ("/participants/new", "افزودن دانشجو"),
+                ("/participants", "دانشجوها"), ("/questions", "پرسش‌ها"), ("/report", "گزارش")]
+            : [("/participants/new", "ثبت دانشجو"), ("/participants", "سوابق ثبت")];
+        var home = menu[0].Path;
+        var links = string.Concat(menu.Select(item =>
+            $"<a href='{item.Path}' {(context.Request.Path.Value == item.Path ? "aria-current='page'" : "")} data-icon='{NavigationIcon(item.Path)}'>{item.Label}</a>"));
+        var logout = Form(csrf, context, "/logout", "", "خروج از حساب");
+        var chrome = $"""
+            <aside class="sidebar" id="sidebar"><a class="brand" href="{home}">آرکس تیم</a><nav aria-label="منوی اصلی">{links}</nav></aside>
+            <div class="workspace"><header class="toolbar">
+            <div class="navigation"><button type="button" class="icon" data-menu aria-controls="sidebar" aria-expanded="false" aria-label="منو" data-icon="menu"></button>
+            <a class="icon" href="{home}" data-back aria-label="بازگشت" data-icon="back"></a><a href="{home}">خانه</a><span aria-hidden="true">‹</span><span>{E(title)}</span></div>
+            <div class="account"><details><summary aria-label="حساب کاربری" data-icon="account"><span>{E(context.User.Identity?.Name)}</span></summary>{logout}</details>
+            <details><summary aria-label="گزینه‌ها" data-icon="more"></summary><a href="{home}">صفحهٔ اصلی</a></details></div></header>
+            <main id="content"><h1>{E(title)}</h1>{body}</main></div>
+            """;
+        return Document(title, chrome, "panel", status);
+    }
+
+    private static string NavigationIcon(string path) => path switch
+    {
+        "/dashboard" => "dashboard",
+        "/employees" => "people",
+        "/participants/new" => "plus",
+        "/participants" => "list",
+        "/questions" => "question",
+        _ => "report"
+    };
+
+    internal static IResult Page(string title, string body, int status = 200) =>
+        Document(title, $"<main id='content'><header class='brand'>آرکس تیم</header><h1>{E(title)}</h1>{body}</main>", "public", status);
+
+    private static IResult Document(string title, string body, string layout, int status) =>
+        Results.Content($"""
+            <!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+            <title>{E(title)} | آرکس تیم</title><link rel="stylesheet" href="/arex.css?v=3"><script src="/arex.js?v=3" defer></script></head>
+            <body class="{layout}"><a class="skip" href="#content">رفتن به محتوا</a>{body}</body></html>
+            """, "text/html; charset=utf-8", statusCode: status);
+}
+
+
+
+
