@@ -11,5 +11,6 @@ internal sealed class SurveyResponse
     public DateTime? CompletionSmsAttemptedAt { get; set; }
     public int? CompletionSmsHttpStatus { get; set; }
     public long? CompletionSmsGatewayId { get; set; }
+    public string? CompletionSmsGatewayMessage { get; set; }
 }
 

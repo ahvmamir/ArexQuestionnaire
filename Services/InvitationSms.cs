@@ -1,7 +1,8 @@
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
-internal sealed record SmsResult(string Status, int? HttpStatus = null, long? GatewayId = null);
+internal sealed record SmsResult(string Status, int? HttpStatus = null, long? GatewayId = null, string? GatewayMessage = null);
 
 internal sealed class InvitationSms(HttpClient client, IConfiguration configuration, IWebHostEnvironment environment)
 {
@@ -90,12 +91,12 @@ internal sealed class InvitationSms(HttpClient client, IConfiguration configurat
             using var response = await client.SendAsync(request);
             httpStatus = (int)response.StatusCode;
             if (!response.IsSuccessStatusCode)
-                return new(GatewayError, httpStatus);
+                return new(GatewayError, httpStatus, GatewayMessage: faraz ? await ReadErrorAsync(response.Content) : null);
             if (faraz)
             {
                 var result = await response.Content.ReadFromJsonAsync<FarazResult>();
                 if (result?.Status == "error")
-                    return new(GatewayError, httpStatus);
+                    return new(GatewayError, httpStatus, GatewayMessage: CleanError(result.Messages));
                 if (result?.Status != "success" || result.Data is not > 0)
                     return new(Unknown, httpStatus);
                 return new(Accepted, httpStatus, result.Data);
@@ -109,5 +110,32 @@ internal sealed class InvitationSms(HttpClient client, IConfiguration configurat
         }
     }
 
-    private sealed record FarazResult(string? Status, long? Data);
+    private async Task<string?> ReadErrorAsync(HttpContent content)
+    {
+        try
+        {
+            var result = await content.ReadFromJsonAsync<FarazResult>();
+            return result is null ? null : CleanError(result.Messages);
+        }
+        catch (Exception error) when (error is JsonException or NotSupportedException or HttpRequestException or TaskCanceledException)
+        {
+            return null;
+        }
+    }
+
+    private string? CleanError(JsonElement messages)
+    {
+        var message = messages.ValueKind == JsonValueKind.String ? messages.GetString() : null;
+        if (string.IsNullOrWhiteSpace(message))
+            return null;
+
+        foreach (var setting in new[] { "Sms:ApiKey", "Sms:BearerToken" })
+            if (configuration[setting] is { Length: > 0 } secret)
+                message = message.Replace(secret, "[redacted]", StringComparison.OrdinalIgnoreCase);
+        message = Regex.Replace(message, @"https?://\S+|\+?\p{Nd}{8,}", "[redacted]", RegexOptions.IgnoreCase);
+        message = Regex.Replace(message, @"[\p{Cc}\p{Cf}]", " ").Trim();
+        return message.Length <= 300 ? message : message[..300];
+    }
+
+    private sealed record FarazResult(string? Status, long? Data, JsonElement Messages);
 }

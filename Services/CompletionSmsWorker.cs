@@ -54,7 +54,8 @@ internal sealed class CompletionSmsWorker(IServiceScopeFactory scopeFactory, ILo
             await response.ExecuteUpdateAsync(setters => setters
                 .SetProperty(row => row.CompletionSmsStatus, result.Status)
                 .SetProperty(row => row.CompletionSmsHttpStatus, result.HttpStatus)
-                .SetProperty(row => row.CompletionSmsGatewayId, result.GatewayId));
+                .SetProperty(row => row.CompletionSmsGatewayId, result.GatewayId)
+                .SetProperty(row => row.CompletionSmsGatewayMessage, result.GatewayMessage));
             if (result.Status is not (InvitationSms.Accepted or InvitationSms.Preview))
                 logger.LogWarning("Survey completion SMS status for participant {ParticipantId}: {Status}", item.ParticipantId, result.Status);
         }
