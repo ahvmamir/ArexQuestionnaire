@@ -94,19 +94,30 @@ internal sealed class InvitationSms(HttpClient client, IConfiguration configurat
                 return new(GatewayError, httpStatus, GatewayMessage: faraz ? await ReadErrorAsync(response.Content) : null);
             if (faraz)
             {
-                var result = await response.Content.ReadFromJsonAsync<FarazResult>();
-                if (result?.Status == "error")
-                    return new(GatewayError, httpStatus, GatewayMessage: CleanError(result.Messages));
-                if (result?.Status != "success" || result.Data is not > 0)
-                    return new(Unknown, httpStatus);
-                return new(Accepted, httpStatus, result.Data);
+                var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+                var status = Field(body, "status");
+                var statusValue = status.ValueKind == JsonValueKind.String ? status.GetString() : null;
+                if (statusValue == "error")
+                    return new(GatewayError, httpStatus, GatewayMessage: CleanError(Field(body, "messages")));
+
+                var data = Field(body, "data");
+                if (statusValue == "success" && data.ValueKind == JsonValueKind.Number &&
+                    data.TryGetInt64(out var gatewayId) && gatewayId > 0)
+                    return new(Accepted, httpStatus, gatewayId);
+
+                return new(Unknown, httpStatus, GatewayMessage: $"ساختار پاسخ فراز: {DescribeShape(body)}");
             }
 
             return new(Accepted, httpStatus);
         }
         catch (Exception error) when (error is HttpRequestException or TaskCanceledException or JsonException or NotSupportedException)
         {
-            return new(Unknown, httpStatus);
+            return new(Unknown, httpStatus, GatewayMessage: error switch
+            {
+                JsonException => "پاسخ فراز به شکل JSON خوانده نشد.",
+                TaskCanceledException => "مهلت دریافت پاسخ فراز تمام شد.",
+                _ => "پاسخ فراز دریافت یا خوانده نشد."
+            });
         }
     }
 
@@ -114,8 +125,8 @@ internal sealed class InvitationSms(HttpClient client, IConfiguration configurat
     {
         try
         {
-            var result = await content.ReadFromJsonAsync<FarazResult>();
-            return result is null ? null : CleanError(result.Messages);
+            var body = await content.ReadFromJsonAsync<JsonElement>();
+            return CleanError(Field(body, "messages"));
         }
         catch (Exception error) when (error is JsonException or NotSupportedException or HttpRequestException or TaskCanceledException)
         {
@@ -137,5 +148,37 @@ internal sealed class InvitationSms(HttpClient client, IConfiguration configurat
         return message.Length <= 300 ? message : message[..300];
     }
 
-    private sealed record FarazResult(string? Status, long? Data, JsonElement Messages);
+    private static JsonElement Field(JsonElement element, string name)
+    {
+        if (element.ValueKind == JsonValueKind.Object)
+            foreach (var property in element.EnumerateObject())
+                if (property.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+                    return property.Value;
+        return default;
+    }
+
+    private static readonly HashSet<string> DiagnosticFields = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "status", "success", "data", "messages", "message", "code", "error", "errors",
+        "id", "ids", "request_id", "requestId", "send_request_id", "sendRequestId",
+        "message_id", "messageId", "send_id", "sendId", "tracking_id", "trackingId",
+        "result", "records", "items"
+    };
+
+    private static string DescribeShape(JsonElement element, int depth = 0)
+    {
+        if (depth >= 3)
+            return element.ValueKind.ToString();
+
+        if (element.ValueKind == JsonValueKind.Array)
+            return element.GetArrayLength() == 0 ? "[]" : $"[{DescribeShape(element[0], depth + 1)}]";
+
+        if (element.ValueKind != JsonValueKind.Object)
+            return element.ValueKind.ToString();
+
+        var properties = element.EnumerateObject().Take(8).Select(property =>
+            $"{(DiagnosticFields.Contains(property.Name) ? property.Name : "?")}: {DescribeShape(property.Value, depth + 1)}");
+        var shape = "{" + string.Join(", ", properties) + "}";
+        return shape.Length <= 270 ? shape : shape[..270] + "…";
+    }
 }
