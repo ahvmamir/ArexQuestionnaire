@@ -10,41 +10,11 @@ internal static partial class AdminRoutes
 {
     private static readonly SemaphoreSlim PdfSlots = new(2);
 
-    private static IResult Reports(HttpContext context, IAntiforgery csrf)
+    private static async Task<IResult> Report(HttpContext context, IAntiforgery csrf, SurveyDb db,
+        IConfiguration configuration, ILogger<ReportTable> logger)
     {
-        (string Label, string Url)[] reports =
-            [("وضعیت دانشجوها", "/report/students"), ("پاسخ پرسش‌ها", "/report/answers")];
-        var rows = string.Concat(reports.Select(report =>
-            $"<tr{RowAction(report.Url, report.Label)}><td>{E(report.Label)}</td><td class='row-indicator' aria-hidden='true'>‹</td></tr>"));
-        return Panel(context, csrf, "گزارش", $"<div class='table'><table><thead><tr><th>گزارش</th><th aria-label='عملیات'></th></tr></thead><tbody>{rows}</tbody></table></div>");
-    }
-
-    private static async Task<IResult> Report(string kind, HttpContext context, IAntiforgery csrf, SurveyDb db,
-        RegistrationService service, IConfiguration configuration, ILogger<ReportTable> logger)
-    {
+        var report = await ParticipantReportTable(db);
         var query = context.Request.Query;
-        var filter = query["status"].ToString();
-        int? question = int.TryParse(query["question"], out var questionIndex) && questionIndex >= 0 ? questionIndex : null;
-        if (kind is not ("students" or "answers")) return Results.NotFound();
-        var versions = kind == "answers"
-            ? await db.Questionnaires.AsNoTracking().Where(row => row.Published).OrderByDescending(row => row.Id).ToListAsync()
-            : [];
-        var version = int.TryParse(query["version"], out var chosen) ? chosen : versions.FirstOrDefault()?.Id ?? 0;
-        var snapshot = versions.Find(row => row.Id == version);
-        if (kind == "answers" && version != 0 && snapshot is null) return Results.NotFound();
-
-        var students = kind is "students" ? await service.ListAsync() : [];
-        var report = kind switch
-        {
-            "students" => new ReportTable("وضعیت دانشجوها", ["نام و نام خانوادگی", "موبایل", "وضعیت پاسخ", "وضعیت پیامک"],
-                students.Where(row => filter.Length == 0 || filter == WebRoutes.Status(row)).Select(row => new[]
-                {
-                    row.FullName, row.Phone, WebRoutes.Status(row) switch {
-                        "completed" => "پاسخ داده‌شده", "expired" => "منقضی", _ => "در انتظار پاسخ"
-                    }, row.Delivery
-                }).ToArray()),
-            _ => await AnswerReport(service, snapshot, question)
-        };
         var export = query["format"].ToString();
         if (export == "xlsx")
         {
@@ -57,12 +27,13 @@ internal static partial class AdminRoutes
                 sheet.Column(col + 1).Width = 28;
             }
             sheet.Row(1).Style.Font.Bold = true;
+            sheet.SheetView.FreezeRows(1);
             for (var row = 0; row < report.Rows.Count; row++)
                 for (var col = 0; col < report.Rows[row].Length; col++)
                     sheet.Cell(row + 2, col + 1).Value = report.Rows[row][col];
             using var stream = new MemoryStream();
             book.SaveAs(stream);
-            return Results.File(stream.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"{kind}.xlsx");
+            return Results.File(stream.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "participants.xlsx");
         }
         var table = Table(report.Headings, report.Rows);
         if (export == "pdf")
@@ -79,9 +50,11 @@ internal static partial class AdminRoutes
                     Timeout = 15000
                 });
                 var page = await browser.NewPageAsync();
-                await page.SetContentAsync($"<!doctype html><html dir='rtl' lang='fa'><meta charset='utf-8'><style>body{{font:12pt 'Noto Sans Arabic',Tahoma,sans-serif}} table{{width:100%;border-collapse:collapse}} th,td{{border:1px solid #9aafbd;padding:7px;text-align:right}} thead{{display:table-header-group}} tr{{break-inside:avoid}}</style><h1>{E(report.Title)}</h1>{table}</html>");
+                var pdfTables = report.Rows.Count == 0 ? table : string.Concat(report.Rows.Select(row =>
+                    Table(["مشخصات و پرسش‌ها", "مقدار و پاسخ"], report.Headings.Zip(row, (heading, value) => new[] { heading, value }).ToArray())));
+                await page.SetContentAsync($"<!doctype html><html dir='rtl' lang='fa'><meta charset='utf-8'><style>body{{font:12pt 'Noto Sans Arabic',Tahoma,sans-serif}} table{{width:100%;border-collapse:collapse}} th,td{{border:1px solid #9aafbd;padding:7px;text-align:right}} thead{{display:table-header-group}} tr{{break-inside:avoid}} .table+.table{{break-before:page}}</style><h1>{E(report.Title)}</h1>{pdfTables}</html>");
                 var pdf = await page.PdfAsync(new() { Format = "A4", Margin = new() { Top = "14mm", Bottom = "14mm", Left = "12mm", Right = "12mm" } });
-                return Results.File(pdf, "application/pdf", $"{kind}.pdf");
+                return Results.File(pdf, "application/pdf", "participants.pdf");
             }
             catch (PlaywrightException error)
             {
@@ -90,48 +63,46 @@ internal static partial class AdminRoutes
             }
             finally { PdfSlots.Release(); }
         }
-        var route = "/report/" + kind;
-        var arguments = $"{route}?version={version}&question={question}&status={Uri.EscapeDataString(filter)}";
-        var controls = kind == "answers" ?
-            $"<form class='filters' action='{route}'><label>نسخه<select name='version'><option value='0'>نسخهٔ اولیه</option>" +
-            string.Concat(versions.Select(row => $"<option value='{row.Id}' {(version == row.Id ? "selected" : "")}>نسخه {row.Id}</option>")) +
-            "</select></label><button>نمایش نسخه</button></form>" : "";
-        controls += $"<div class='actions'><a class='button' href='{E(arguments + "&format=xlsx")}'>خروجی Excel</a>" +
-            $"<a class='button' href='{E(arguments + "&format=pdf")}'>خروجی PDF</a></div>";
+        const string controls = "<div class='actions'><a class='button' href='/report?format=xlsx'>خروجی Excel</a>" +
+            "<a class='button' href='/report?format=pdf'>خروجی PDF</a></div>";
         return Panel(context, csrf, report.Title, controls + table);
     }
 
-    private static async Task<ReportTable> EmployeeReport(SurveyDb db, int? id, List<ParticipantSummary> students)
+    private static async Task<ReportTable> ParticipantReportTable(SurveyDb db)
     {
-        var employees = await db.Employees.AsNoTracking().Where(row => id == null || row.Id == id).OrderBy(row => row.LastName).ToListAsync();
-        return new("عملکرد کارمندان", ["کارمند", "تعداد ثبت", "تکمیل‌شده", "بدون پاسخ"],
-            employees.Select(employee =>
-            {
-                var own = students.Where(row => row.EmployeeId == employee.Id).ToArray();
-                var complete = own.Count(row => row.Completed);
-                return new[] { $"{employee.FirstName} {employee.LastName}", own.Length.ToString(), complete.ToString(),
-                    (own.Length - complete).ToString() };
-            }).ToArray());
-    }
-
-    private static async Task<ReportTable> AnswerReport(RegistrationService service, Questionnaire? snapshot, int? selection)
-    {
-        var items = Questionnaires.Read(snapshot);
-        var all = (await service.ReportAsync()).Where(row => row.QuestionnaireId == snapshot?.Id).ToArray();
+        var people = await db.Participants.AsNoTracking().Include(row => row.Response).OrderBy(row => row.Id).ToListAsync();
+        var versions = await db.Questionnaires.AsNoTracking().Where(row => row.Published).OrderBy(row => row.Id).ToListAsync();
+        var questions = versions.ToDictionary(row => row.Id, Questionnaires.Read);
+        questions.Add(0, Questionnaires.Original);
+        var keys = questions.ToDictionary(version => version.Key, version =>
+            version.Value.Select((question, index) => (question.Title,
+                Occurrence: version.Value.Take(index).Count(earlier => earlier.Title == question.Title))).ToArray());
+        var columns = keys.OrderBy(version => version.Key).SelectMany(version => version.Value).Distinct().ToArray();
+        var columnIndex = columns.Select((key, index) => (key, index)).ToDictionary(pair => pair.key, pair => pair.index);
+        string[] fields = ["شناسه", "نام", "نام خانوادگی", "نام کامل", "موبایل", "سال تولد شمسی",
+            "رشته تحصیلی", "مقطع", "شغل", "نسخهٔ پرسشنامه", "وضعیت پاسخ", "زمان ثبت پاسخ (UTC)"];
         var rows = new List<string[]>();
-        for (var index = 0; index < items.Length; index++)
+        foreach (var person in people)
         {
-            if (selection is not null && selection != index) continue;
-            var question = items[index];
-            var tally = all.Where(row => row.Choices.Length > index).ToLookup(row => row.Choices[index]);
-            var total = tally.Sum(group => group.Count());
-            foreach (var option in question.Options)
+            var response = person.Response;
+            var version = person.QuestionnaireId ?? 0;
+            string[] details = [person.Id.ToString(), person.FirstName ?? "", person.LastName ?? "", person.FullName,
+                person.Phone, response?.BirthYear.ToString() ?? "", response?.Major ?? "", response?.Degree ?? "",
+                response?.Job ?? "", version.ToString(), response is not null ? "تکمیل‌شده" :
+                person.Expires <= DateTime.UtcNow ? "منقضی" : "در انتظار پاسخ",
+                response?.CompletedAt?.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture) ?? ""];
+            var answers = Enumerable.Repeat("", columns.Length).ToArray();
+            if (response is not null && questions.TryGetValue(version, out var items))
             {
-                var count = tally[option.Code].Count();
-                rows.Add([question.Title, option.Label, count.ToString(), (total == 0 ? 0 : count * 100d / total).ToString("0.#") + "٪"]);
+                var choices = version == 0 ? SurveyContent.Decode(response.Answers) : response.Answers.Split(',');
+                for (var index = 0; index < Math.Min(items.Length, choices.Length); index++)
+                    answers[columnIndex[keys[version][index]]] =
+                        items[index].Options.FirstOrDefault(option => option.Code == choices[index])?.Label ?? choices[index];
             }
+            rows.Add([.. details, .. answers]);
         }
-        return new("پاسخ پرسش‌ها", ["پرسش", "گزینه", "تعداد", "درصد"], rows);
+        return new("گزارش مشخصات و پاسخ‌های دانشجویان",
+            [.. fields, .. columns.Select(key => key.Occurrence == 0 ? key.Title : $"{key.Title} ({key.Occurrence + 1})")], rows);
     }
 
     private static string Table(string[] headers, IReadOnlyList<string[]> rows)
@@ -142,4 +113,3 @@ internal static partial class AdminRoutes
         return $"<div class='table'><table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></div>";
     }
 }
-

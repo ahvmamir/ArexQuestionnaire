@@ -7,7 +7,7 @@ internal static partial class AdminRoutes
 {
     internal static void Map(WebApplication app)
     {
-        app.MapGet("/report", Reports).RequireAuthorization("Admin");
+        app.MapGet("/report", Report).RequireAuthorization("Admin");
         app.MapGet("/report/{kind}", Report).RequireAuthorization("Admin");
     }
 
@@ -40,7 +40,7 @@ internal static partial class AdminRoutes
         var active = await Questionnaires.Active(db);
         var responses = (await service.ReportAsync()).Where(row => row.QuestionnaireId == active?.Id).ToArray();
         var questionCards = string.Concat(Questionnaires.Read(active).Select((question, index) =>
-            Card($"/report/answers?version={active?.Id ?? 0}&question={index}", question.Title, responses.Count(row => row.Choices.Length > index))));
+            Card("/report", question.Title, responses.Count(row => row.Choices.Length > index))));
         return Panel(context, csrf, "داشبورد", $"<section><h2>وضعیت دانشجوها</h2><div class='grid'>{studentCards}</div>" +
             $"<div class='pie-layout'>{chart}<ul>{legend}</ul></div></section>" +
             $"<section><h2>ثبت‌های کارمندان</h2><div class='grid'>{employeeCards}</div></section>" +
@@ -66,7 +66,7 @@ internal static partial class AdminRoutes
             var actions = Form(csrf, context, $"/employees/{row.Id}/toggle", "", row.Enabled ? "غیرفعال‌سازی" : "فعال‌سازی") +
                 Form(csrf, context, $"/employees/{row.Id}/reset", "", "ریست رمز") +
                 $"<a class='button secondary' data-icon='report' href='/report/employees?employee={row.Id}'>آمار کارمند</a>";
-            return $"<tr{RowAction($"/report/employees?employee={row.Id}", $"آمار کارمند {row.FirstName} {row.LastName}")}><td>{E(row.FirstName)}</td><td>{E(row.LastName)}</td><td dir='ltr'>{E(row.NationalId)}</td><td dir='ltr'>{E(row.Phone)}</td>" +
+            return $"<tr><td>{E(row.FirstName)}</td><td>{E(row.LastName)}</td><td dir='ltr'>{E(row.NationalId)}</td><td dir='ltr'>{E(row.Phone)}</td>" +
                 $"<td><span class='status' data-state='{(row.Enabled ? "enabled" : "disabled")}'>{(row.Enabled ? "فعال" : "غیرفعال")}</span></td><td>{count}</td><td><div class='actions'>{actions}</div></td></tr>";
         }));
         var create = Form(csrf, context, "/employees", Field("first", "نام", maxLength: 100) + Field("last", "نام خانوادگی", maxLength: 100) +
@@ -208,11 +208,3 @@ internal static partial class AdminRoutes
     private static IResult Error(HttpContext context, IAntiforgery csrf, string message, string back, int status) =>
         Panel(context, csrf, "عملیات انجام نشد", $"<p role='alert'>{E(message)}</p><a href='{back}'>بازگشت</a>", status);
 }
-
-
-
-
-
-
-
-
