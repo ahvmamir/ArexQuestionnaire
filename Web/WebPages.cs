@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Antiforgery;
 
 internal static class WebPages
 {
+    private const string BrandLogo = "<img src='/arex-logo.png' alt='آرکس تیم'>";
     internal static string E(string? value) => WebUtility.HtmlEncode(value ?? "");
     internal static string RowAction(string destination, string label) =>
         $" data-row-href='{E(destination)}' tabindex='0' aria-label='{E(label)}'";
@@ -39,11 +40,17 @@ internal static class WebPages
     }
     internal static IResult? SurveyState(InvitationState? person)
     {
-        if (person is null || person.Expires <= DateTime.UtcNow)
+        if (person is null)
             return Page("لینک در دسترس نیست", "<p>لینک نامعتبر است یا مهلت آن پایان یافته است.</p>", 404);
-        return !person.Completed ? null : Page("پاسخ‌های شما ثبت شد",
-            string.Concat(SurveyContent.Completion.Split('\n').Select(line => $"<p>{E(line)}</p>")) +
-            "<a class='button' data-icon='forward' href='https://t.me/dollarclub_arex' rel='noreferrer'>بیا اینجا</a>");
+        if (person.Completed)
+            return Page("پاسخ‌های شما ثبت شد",
+                "<section class='survey-completion'>" +
+                string.Concat(SurveyContent.Completion.Split('\n').Select(line => $"<p>{E(line)}</p>")) +
+                "<a class='button' data-icon='forward' href='https://t.me/dollarclub_arex' rel='noreferrer'>باز کردن کانال آرکس در تلگرام</a>" +
+                "<p class='destination'><bdi dir='ltr'>t.me/dollarclub_arex</bdi><br>در صورت محدودیت دسترسی، ممکن است برای باز کردن تلگرام به فیلترشکن نیاز داشته باشید.</p></section>");
+        return person.Expires <= DateTime.UtcNow
+            ? Page("لینک در دسترس نیست", "<p>مهلت این دعوت پایان یافته است.</p>", 404)
+            : null;
     }
     internal static IResult Panel(HttpContext context, IAntiforgery csrf, string title, string body, int status = 200)
     {
@@ -55,7 +62,7 @@ internal static class WebPages
             $"<a href='{item.Path}' {(context.Request.Path.Value == item.Path ? "aria-current='page'" : "")} data-icon='{NavigationIcon(item.Path)}'>{item.Label}</a>"));
         var logout = Form(csrf, context, "/logout", "", "خروج از حساب");
         var chrome = $"""
-            <aside class="sidebar" id="sidebar"><a class="brand" href="{home}">آرکس تیم</a><nav aria-label="منوی اصلی">{links}</nav></aside>
+            <aside class="sidebar" id="sidebar"><a class="brand" href="{home}">{BrandLogo}</a><nav aria-label="منوی اصلی">{links}</nav></aside>
             <div class="workspace"><header class="toolbar">
             <div class="navigation"><button type="button" class="icon" data-menu aria-controls="sidebar" aria-expanded="false" aria-label="منو" data-icon="menu"></button>
             <a class="icon" href="{home}" data-back aria-label="بازگشت" data-icon="back"></a><a href="{home}">خانه</a><span aria-hidden="true">‹</span><span>{E(title)}</span></div>
@@ -77,12 +84,12 @@ internal static class WebPages
     };
 
     internal static IResult Page(string title, string body, int status = 200) =>
-        Document(title, $"<main id='content'><header class='brand'>آرکس تیم</header><h1>{E(title)}</h1>{body}</main>", "public", status);
+        Document(title, $"<main id='content'><header class='brand'>{BrandLogo}</header><h1>{E(title)}</h1>{body}</main>", "public", status);
 
     private static IResult Document(string title, string body, string layout, int status) =>
         Results.Content($"""
             <!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-            <title>{E(title)} | آرکس تیم</title><link rel="stylesheet" href="/arex.css?v=3"><script src="/arex.js?v=3" defer></script></head>
+            <title>{E(title)} | آرکس تیم</title><link rel="stylesheet" href="/arex.css?v=4"><script src="/arex.js?v=3" defer></script></head>
             <body class="{layout}"><a class="skip" href="#content">رفتن به محتوا</a>{body}</body></html>
             """, "text/html; charset=utf-8", statusCode: status);
 }

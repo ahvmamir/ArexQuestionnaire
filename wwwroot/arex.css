@@ -162,48 +162,36 @@ dialog{border-radius:1rem}
 
 @media screen {
     :is(.panel,.public) {
-        color-scheme:dark;
-        --ink:#e7f2f1;
-        --muted:#a9c2c3;
-        --accent:#17766e;
-        --border:#304749;
-        --paper:#131e20;
-        --light:#18282a;
-        --soft-shadow:0 12px 30px #0004;
-        background:#0b1416 radial-gradient(ellipse at 94% 0%,#124347 0%,transparent 42rem) fixed;
+        --ink:#24243a;
+        --accent:#5300ed;
+        --border:#e6e3f0;
+        --paper:#fff;
+        --light:#f6f3ff;
+        --soft-shadow:0 12px 32px #2113530d;
+        background:#faf9fd;
     }
-    :is(.panel,.public) a { color:#82e0d1 }
-    .panel .sidebar { background:#101e20; border-color:var(--border) }
-    :is(.panel,.public) .brand { color:var(--ink); background:transparent }
-    .panel .sidebar :is(a:hover,[aria-current=page]) { color:#b5fff2; background:#174447; box-shadow:inset -3px 0 #59d6c6 }
-    .panel .toolbar { background:#111f21; border-color:var(--border) }
-    .panel .toolbar :is(summary,.icon,.account details>a,.account details>form) { background:#192b2e; color:var(--ink) }
-    .panel .toolbar .navigation>span { color:var(--muted) }
-    :is(.panel,.public) :is(input:not([type=hidden]):not([type=radio]),textarea,select) {
-        background:#0e1a1c;
-        border-color:#426164;
-        color:var(--ink);
-        accent-color:#63decb;
-    }
-    :is(.panel,.public) :focus-visible { outline-color:#7eead9 }
-    :is(.panel,.public) :is(button,.button) { color:#fff }
-    :is(.panel,.public) :is(.secondary,[data-prev]) { background:#21393c; border-color:#426164; color:var(--ink) }
-    .panel .danger { color:#802739 }
-    .panel .grid .card:nth-child(n) { color:var(--ink); background:linear-gradient(145deg,#172e31,#121c1e) }
-    .panel .grid .card:nth-child(n)::before { background:#205457; opacity:.35 }
-    .panel .card strong { color:#abf2e7 }
-    .panel .table { background:#131e20 }
-    .panel .table th { background:#203638; color:var(--ink); border-color:var(--border) }
-    .panel .table th[aria-sort] { background:#235154 }
-    .panel .table .sort-header { color:inherit }
-    .panel .table tbody tr:nth-child(odd) { background:#131e20 }
-    .panel .table tbody tr:nth-child(even) { background:#19282b }
-    .panel .table tbody tr:hover { background:#20393b }
-    .panel [data-row-href]:focus-visible { outline-color:#7eead9 }
-    .panel .registration-notice[data-tone=success] { background:#163e30; color:#b3f5d6; border-color:#427f65 }
-    .panel .registration-notice[data-tone=error] a { color:inherit }
-    .public #wizard .step-actions { background:#101e20; border-color:var(--border) }
-    .public .progress progress { accent-color:#54cabc }
-    .public .option:has(input:checked) { background:#193d39; border-color:#60b9aa }
-    .public .option input { accent-color:#63decb }
+    .public main { max-width:48rem }
+    .public main>.brand { display:flex; background:#fff; padding:.65rem .85rem; margin-bottom:1.75rem }
+    .public h1 { font-weight:900; line-height:1.3; font-size:clamp(1.7rem,5vw,2.65rem) }
+    .public #student-greeting { color:#4529bb; font-weight:850 }
+    .panel .sidebar,.panel .toolbar { background:#fff; border-color:var(--border) }
+    .panel .sidebar :is(a:hover,[aria-current=page]) { color:#391888; background:#f0eafa; box-shadow:inset -3px 0 #5725d6 }
+    .panel .toolbar .account summary { background:#f5f2fb }
+    :is(.panel,.public) :focus-visible { outline-color:#5530d2 }
+    :is(.panel,.public) :is(input:not([type=hidden]):not([type=radio]),select,textarea) { border-color:#c9c4da }
+    :is(.panel,.public) :is(input,textarea,select) { accent-color:#5700df }
+    :is(.panel,.public) :is(button,.button) { border-radius:.7rem }
+    .public #wizard button[type=submit] { background:var(--accent) }
+    .public #wizard .step-actions { background:#faf9fd; border-color:var(--border) }
+    .public .progress progress { accent-color:#552bdc }
+    .public .option:has(input:checked) { background:#f0eaff; border-color:#7449dc }
+    .public .option input { accent-color:#5700df }
+    .panel .table th { background:#ede9f7; color:#30204e }
+    .panel .table th[aria-sort] { background:#e2d8fa }
+    .panel .table tbody tr:nth-child(even) { background:#f7f4fc }
+    .panel .table tbody tr:hover { background:#efe8fa }
+    .survey-completion { padding:clamp(1rem,4vw,2rem); line-height:1.9 }
+    .survey-completion p:first-child { margin-block-start:0 }
+    .survey-completion .destination { color:#56516a; font-size:.88rem; margin-block-end:0 }
+    .brand img { display:block; inline-size:7rem; block-size:auto }
 }
