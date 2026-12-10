@@ -65,19 +65,7 @@ internal static partial class AdminRoutes
         }
         const string controls = "<div class='actions'><a class='button' href='/report?format=xlsx'>خروجی Excel</a>" +
             "<a class='button' href='/report?format=pdf'>خروجی PDF</a></div>";
-        var smsRows = await db.Participants.AsNoTracking().Include(row => row.Response).OrderBy(row => row.Id).ToListAsync();
-        var smsTable = Table(["شناسهٔ دانشجو", "درخواست دعوت", "شناسهٔ دعوت", "تحویل دعوت", "درخواست تکمیل فرم",
-            "شناسهٔ تکمیل", "تحویل تکمیل", "زمان تلاش تکمیل (UTC)", "کد HTTP تکمیل", "پیغام فراز"],
-            smsRows.Select(row => new[] { row.Id.ToString(), row.Delivery, row.InvitationSmsGatewayId?.ToString() ?? "",
-                FarazDeliveryReports.Display(row.InvitationSmsDeliveryStatus, row.InvitationSmsGatewayId),
-                row.Response?.CompletionSmsStatus ?? "ارسال ثبت نشده",
-                row.Response?.CompletionSmsGatewayId?.ToString() ?? "",
-                FarazDeliveryReports.Display(row.Response?.CompletionSmsDeliveryStatus, row.Response?.CompletionSmsGatewayId),
-                row.Response?.CompletionSmsAttemptedAt?.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture) ?? "",
-                row.Response?.CompletionSmsHttpStatus?.ToString() ?? "", row.Response?.CompletionSmsGatewayMessage ?? "" }).ToArray());
-        return Panel(context, csrf, report.Title, controls +
-            "<p><a href='#completion-sms'>وضعیت پیامک‌ها</a></p>" + table +
-            "<h2 id='completion-sms'>وضعیت پیامک‌ها</h2><p>وضعیت تحویل پیام‌های دارای شناسه از فراز استعلام می‌شود.</p>" + smsTable);
+        return Panel(context, csrf, report.Title, controls + table);
     }
 
     private static async Task<ReportTable> ParticipantReportTable(SurveyDb db)

@@ -230,6 +230,18 @@ for (const row of document.querySelectorAll('tr[data-row-href]')) {
     });
 }
 
+const smsCopyNotice = document.querySelector('[data-sms-copy-notice]');
+for (const button of document.querySelectorAll('[data-sms-copy]')) {
+    button.addEventListener('click', async () => {
+        try {
+            await navigator.clipboard.writeText(button.dataset.smsCopy);
+            smsCopyNotice.textContent = 'گزارش پیامک کپی شد.';
+        } catch {
+            smsCopyNotice.textContent = 'امکان کپی گزارش پیامک فراهم نیست.';
+        }
+    });
+}
+
 const registration = document.querySelector('[data-registration]');
 if (registration) {
     const form = registration.querySelector('form');

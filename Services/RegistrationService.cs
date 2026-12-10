@@ -14,8 +14,16 @@ internal sealed record CompleteInput(int BirthYear, string? FieldOfStudy, string
 }
 internal sealed record InvitationState(bool Completed, DateTime Expires, int? QuestionnaireId, string FullName);
 internal sealed record InvitationResult(int Id, string Delivery, string? Preview);
+internal sealed record SmsDiagnostics(string? Request, string? Delivery, long? GatewayId,
+    DateTime? AttemptedAt, DateTime? CheckedAt, int? HttpStatus, string? GatewayMessage);
 internal sealed record ParticipantSummary(int Id, string FullName, string Phone, DateTime Expires, string Delivery, bool Completed, int? EmployeeId)
 {
+    [System.Text.Json.Serialization.JsonIgnore]
+    public SmsDiagnostics? InvitationSms { get; init; }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public SmsDiagnostics? CompletionSms { get; init; }
+
     internal bool CanRetry => !Completed && (Expires <= DateTime.UtcNow || Delivery is
         "پیش‌نمایش" or "خطای پنل" or "نتیجه ارسال نامشخص" or "تنظیمات ارسال ناقص" ||
         Delivery == RegistrationService.Pending && Expires <= DateTime.UtcNow.AddDays(7).AddMinutes(-1));
@@ -75,6 +83,9 @@ internal sealed class RegistrationService(SurveyDb db, InvitationSms sms, Comple
             .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.TokenHash, hash)
                 .SetProperty(row => row.Expires, expires).SetProperty(row => row.Delivery, Pending)
                 .SetProperty(row => row.InvitationSmsGatewayId, (long?)null)
+                .SetProperty(row => row.InvitationSmsAttemptedAt, (DateTime?)null)
+                .SetProperty(row => row.InvitationSmsHttpStatus, (int?)null)
+                .SetProperty(row => row.InvitationSmsGatewayMessage, (string?)null)
                 .SetProperty(row => row.InvitationSmsDeliveryStatus, (string?)null)
                 .SetProperty(row => row.InvitationSmsCheckedAt, (DateTime?)null));
         return changed == 1 ? await DeliverAsync(id, person.FullName, person.Phone, token) : null;
@@ -82,17 +93,28 @@ internal sealed class RegistrationService(SurveyDb db, InvitationSms sms, Comple
 
     private async Task<InvitationResult> DeliverAsync(int id, string fullName, string phone, string token)
     {
+        var attemptedAt = DateTime.UtcNow;
         var (result, preview) = await sms.SendAsync(fullName, phone, token);
         var hash = Hash(token);
         await db.Participants.Where(row => row.Id == id && row.TokenHash == hash)
             .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.Delivery, result.Status)
-                .SetProperty(row => row.InvitationSmsGatewayId, result.GatewayId));
+                .SetProperty(row => row.InvitationSmsGatewayId, result.GatewayId)
+                .SetProperty(row => row.InvitationSmsAttemptedAt, attemptedAt)
+                .SetProperty(row => row.InvitationSmsHttpStatus, result.HttpStatus)
+                .SetProperty(row => row.InvitationSmsGatewayMessage, result.GatewayMessage));
         return new(id, result.Status, preview);
     }
 
     internal Task<List<ParticipantSummary>> ListAsync(int? employeeId = null) => db.Participants.AsNoTracking()
         .Where(row => employeeId == null || row.EmployeeId == employeeId).OrderByDescending(row => row.Id)
-        .Select(row => new ParticipantSummary(row.Id, row.FullName, row.Phone, row.Expires, row.Delivery, row.Response != null, row.EmployeeId))
+        .Select(row => new ParticipantSummary(row.Id, row.FullName, row.Phone, row.Expires, row.Delivery, row.Response != null, row.EmployeeId)
+        {
+            InvitationSms = new(row.Delivery, row.InvitationSmsDeliveryStatus, row.InvitationSmsGatewayId,
+                row.InvitationSmsAttemptedAt, row.InvitationSmsCheckedAt, row.InvitationSmsHttpStatus, row.InvitationSmsGatewayMessage),
+            CompletionSms = row.Response == null ? null : new(row.Response.CompletionSmsStatus, row.Response.CompletionSmsDeliveryStatus,
+                row.Response.CompletionSmsGatewayId, row.Response.CompletionSmsAttemptedAt, row.Response.CompletionSmsCheckedAt,
+                row.Response.CompletionSmsHttpStatus, row.Response.CompletionSmsGatewayMessage)
+        })
         .ToListAsync();
 
     internal Task<InvitationState?> InvitationAsync(string token)

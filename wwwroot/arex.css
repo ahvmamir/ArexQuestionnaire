@@ -24,6 +24,10 @@ button,.button{background:var(--accent);color:white;border:0;cursor:pointer;marg
 button.secondary,[data-prev]{background:#e5eff6;color:#173c60}button.danger{background:#a23043}
 :focus-visible{outline:3px solid #a34a10;outline-offset:3px}a{color:#1b537f}
 .table{overflow:auto;max-height:68vh;border:1px solid var(--border);border-radius:.7rem;background:white}
+.student-sms{display:flex;align-items:center;gap:.65rem;line-height:1.75}
+.sms-copy-button{display:grid;place-items:center;min-width:44px;min-height:44px;padding:.4rem;background:none;color:inherit;border:1px solid currentColor;border-radius:.5rem;cursor:pointer}
+.sms-copy-button [data-icon]{display:inline-flex;width:1.2rem;height:1.2rem}
+[data-sms-copy-notice]:empty{margin:0}
 table{width:100%;border-collapse:collapse}td,th{padding:.65rem .85rem;text-align:right}th{position:sticky;top:0;background:#dcebf6;white-space:nowrap}tr:nth-child(even){background:#f0f6fb}
 td form{display:inline;padding:0;margin:0;border:0;background:none}td .actions{min-width:13rem}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.8rem}.grid .card{margin:0}.card strong{display:block;font-size:1.65rem}
