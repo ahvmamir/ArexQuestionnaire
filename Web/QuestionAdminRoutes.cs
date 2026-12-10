@@ -12,7 +12,7 @@ internal static partial class AdminRoutes
     private static string OrderActions(int index, int count) =>
         $"<button type='button' class='secondary compact' data-icon='up' data-to='{index - 1}' aria-label='انتقال سؤال به بالا' {(index == 0 ? "disabled" : "")}></button>" +
         $"<button type='button' class='secondary compact' data-icon='down' data-to='{index + 1}' aria-label='انتقال سؤال به پایین' {(index == count - 1 ? "disabled" : "")}></button>" +
-        $"<button type='button' class='danger compact' data-icon='delete' data-remove aria-label='حذف سؤال' {(count == 1 ? "disabled" : "")}></button>";
+        $"<button  type='button' class='danger compact' data-icon='delete' data-remove aria-label='حذف سؤال' {(count == 1 ? "disabled" : "")}></button>";
 
     private static async Task<(Questionnaire? Draft, List<Question>? Questions)> ReadDraft(SurveyDb db, IFormCollection form)
     {
