@@ -8,8 +8,21 @@ internal static class WebPages
     internal static string RowAction(string destination, string label) =>
         $" data-row-href='{E(destination)}' tabindex='0' aria-label='{E(label)}'";
 
-    internal static string Field(string name, string label, string type = "text", string? value = null, int maxLength = 120, bool autofocus = false) =>
-        $"<label>{E(label)}<input name='{name}' type='{type}' value='{E(value)}' maxlength='{maxLength}' required{(autofocus ? " autofocus" : "")}></label>";
+    internal static string Field(string name, string label, string type = "text", string? value = null, int maxLength = 120, bool autofocus = false, string? icon = null)
+    {
+        var input = $"<input name='{name}' type='{type}' value='{E(value)}' maxlength='{maxLength}' required{(autofocus ? " autofocus" : "")}>";
+        return icon is null
+            ? $"<label>{E(label)}{input}</label>"
+            : $"""
+                <label class="icon-field">
+                    <span>{E(label)}</span>
+                    <span class="field-control">
+                        <span class="field-icon" data-icon="{E(icon)}" aria-hidden="true"></span>
+                        {input}
+                    </span>
+                </label>
+                """;
+    }
     internal static string Form(IAntiforgery csrf, HttpContext context, string path, string fields, string button, bool customButton = false)
     {
         var tokens = csrf.GetAndStoreTokens(context);
@@ -86,17 +99,17 @@ internal static class WebPages
     internal static IResult LoginPage(HttpContext context, IAntiforgery csrf, bool invalid = false)
     {
         const string fields = """
-            <label class="login-field">
+            <label class="icon-field">
                 <span>نام کاربری</span>
-                <span class="login-input">
-                    <span class="login-field-icon" data-icon="account" aria-hidden="true"></span>
+                <span class="field-control">
+                    <span class="field-icon" data-icon="account" aria-hidden="true"></span>
                     <input name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" dir="auto" maxlength="120" required>
                 </span>
             </label>
-            <label class="login-field">
+            <label class="icon-field">
                 <span>رمز عبور</span>
-                <span class="login-input">
-                    <span class="login-field-icon" data-icon="lock" aria-hidden="true"></span>
+                <span class="field-control">
+                    <span class="field-icon" data-icon="lock" aria-hidden="true"></span>
                     <input name="password" type="password" autocomplete="current-password" maxlength="120" required>
                 </span>
             </label>
@@ -120,7 +133,7 @@ internal static class WebPages
     private static IResult Document(string title, string body, string layout, int status) =>
         Results.Content($"""
             <!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-            <title>{E(title)} | آرکس تیم</title><link rel="stylesheet" href="/arex.css?v=5"><script src="/arex.js?v=3" defer></script></head>
+            <title>{E(title)} | آرکس تیم</title><link rel="stylesheet" href="/arex.css?v=6"><script src="/arex.js?v=4" defer></script></head>
             <body class="{layout}"><a class="skip" href="#content">رفتن به محتوا</a>{body}</body></html>
             """, "text/html; charset=utf-8", statusCode: status);
 }

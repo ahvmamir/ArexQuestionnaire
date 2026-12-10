@@ -84,6 +84,7 @@ const iconPaths = {
     history: 'M4 10a8 8 0 1 1 1 8M4 5v5h5m3-4v6l4 2', filter: 'M3 4h18l-7 8v6l-4 2v-8z',
     close: 'm6 6 12 12M18 6 6 18', export: 'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',
     logout: 'M11 4H4v16h7m3-12 4 4-4 4m-5-4h10', send: 'm3 11 18-8-7 18-3-8-8-2zm8 2 10-10',
+    phone: 'M7 3H5a2 2 0 0 0-2 2c0 8.8 7.2 16 16 16a2 2 0 0 0 2-2v-2l-5-2-2 2a12 12 0 0 1-7-7l2-2-2-5Z',
     lock: 'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3m-4 4v3', sort: 'm8 10 4-4 4 4m-8 4 4 4 4-4'
 };
 function decorate(element, name) {
