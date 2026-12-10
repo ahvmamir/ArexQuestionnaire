@@ -204,9 +204,22 @@ dialog{border-radius:1rem}
     .panel .table th[aria-sort] { background:#e2d8fa }
     .panel .table tbody tr:nth-child(even) { background:#f7f4fc }
     .panel .table tbody tr:hover { background:#efe8fa }
-    .survey-completion { padding:clamp(1rem,4vw,2rem); line-height:1.9 }
+    .survey-completion { margin:0; padding:clamp(1rem,4vw,2rem); line-height:1.9 }
     .survey-completion p:first-child { margin-block-start:0 }
     .survey-completion .destination { color:#56516a; font-size:.88rem; margin-block-end:0 }
+    .survey-completion .telegram-button {
+        background:#086aa8;
+        color:#fff;
+        gap:.55rem;
+    }
+
+    .telegram-button .ui-icon {
+        inline-size:1.28rem;
+        block-size:1.28rem;
+        fill:currentColor;
+        stroke:none;
+    }
+
     .brand img { display:block; inline-size:7rem; block-size:auto }
 }
 
@@ -477,7 +490,7 @@ dialog{border-radius:1rem}
 }
 
 @media screen and (max-width:760px) {
-    .public.survey main {
+    .public.survey main:has(#wizard) {
         padding-block-end:calc(5rem + env(safe-area-inset-bottom));
     }
 

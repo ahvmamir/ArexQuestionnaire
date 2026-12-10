@@ -53,23 +53,26 @@ internal static class WebPages
         fields += "<div class='step-actions' hidden><button type='button' data-prev>قبلی</button><button type='button' data-next>بعدی</button><button type='submit' data-submit>ثبت پاسخ‌ها</button></div><noscript><button type='submit'>ثبت پاسخ‌ها</button></noscript>";
         var note = previous is null ? "" : "<p role='alert'>سال تولد و همه فیلدها و پاسخ‌ها را بررسی کنید.</p>";
         var progress = $"<div class='progress' hidden aria-live='polite'><span></span><progress max='{questions.Length + 1}' value='1'></progress></div>";
-        const string title = "پرسشنامه آرکس تیم";
         var form = Form(csrf, context, $"/survey/{token}", fields, "ثبت پاسخ‌ها", customButton: true);
-        return Document(title, $"""
+        return SurveyDocument("پرسشنامه آرکس تیم", "clipboard",
+            $"<div id='wizard'>{progress}{note}{form}</div>", previous is null ? 200 : 400);
+    }
+
+    private static IResult SurveyDocument(string title, string icon, string body, int status = 200) =>
+        Document(title, $"""
             <main id="content">
                 <section class="survey-card" aria-labelledby="survey-title">
                     <header class="survey-card-header">
                         <h1 id="survey-title">
-                            <span class="survey-title-icon" data-icon="clipboard" aria-hidden="true"></span>
-                            <span>{title}</span>
+                            <span class="survey-title-icon" data-icon="{E(icon)}" aria-hidden="true"></span>
+                            <span>{E(title)}</span>
                         </h1>
                         <div class="brand">{BrandLogo}</div>
                     </header>
-                    <div id="wizard">{progress}{note}{form}</div>
+                    {body}
                 </section>
             </main>
-            """, "public survey", previous is null ? 200 : 400);
-    }
+            """, "public survey", status);
 
     private static string SurveyStep(Question question, int index, string? previous)
     {
@@ -116,10 +119,10 @@ internal static class WebPages
         if (person is null)
             return Page("لینک در دسترس نیست", "<p>لینک نامعتبر است یا مهلت آن پایان یافته است.</p>", 404);
         if (person.Completed)
-            return Page("پاسخ‌های شما ثبت شد",
+            return SurveyDocument("پاسخ‌های شما ثبت شد", "check-circle",
                 "<section class='survey-completion'>" +
                 string.Concat(SurveyContent.Completion.Split('\n').Select(line => $"<p>{E(line)}</p>")) +
-                "<a class='button' data-icon='forward' href='https://t.me/dollarclub_arex' rel='noreferrer'>باز کردن کانال آرکس در تلگرام</a>" +
+                "<a class='button telegram-button' data-icon='telegram' href='https://t.me/dollarclub_arex' rel='noreferrer'><span>کانال <bdi dir='ltr'>Arex</bdi> در تلگرام</span></a>" +
                 "<p class='destination'><bdi dir='ltr'>t.me/dollarclub_arex</bdi><br>در صورت محدودیت دسترسی، ممکن است برای باز کردن تلگرام به فیلترشکن نیاز داشته باشید.</p></section>");
         return person.Expires <= DateTime.UtcNow
             ? Page("لینک در دسترس نیست", "<p>مهلت این دعوت پایان یافته است.</p>", 404)
@@ -194,7 +197,7 @@ internal static class WebPages
     private static IResult Document(string title, string body, string layout, int status) =>
         Results.Content($"""
             <!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-            <title>{E(title)} | آرکس تیم</title><link rel="stylesheet" href="/arex.css?v=10"><script src="/arex.js?v=7" defer></script></head>
+            <title>{E(title)} | آرکس تیم</title><link rel="stylesheet" href="/arex.css?v=11"><script src="/arex.js?v=8" defer></script></head>
             <body class="{layout}"><a class="skip" href="#content">رفتن به محتوا</a>{body}</body></html>
             """, "text/html; charset=utf-8", statusCode: status);
 }
