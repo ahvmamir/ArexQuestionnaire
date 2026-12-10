@@ -34,6 +34,7 @@ internal sealed class InvitationSms(HttpClient client, IConfiguration configurat
                     {
                         line_number = sender,
                         recipients = new[] { phone },
+                        number_format = "english",
                         text = "آرکس تیم | لینک پرسشنامه:\n" + link
                     });
                 }
