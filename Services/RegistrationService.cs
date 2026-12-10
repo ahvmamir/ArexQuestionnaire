@@ -25,7 +25,7 @@ internal sealed record ParticipantReport(int Id, string FullName, string? FirstN
     string[] Choices, DateTime? CompletedAt, int? QuestionnaireId);
 internal enum Submission { Saved, Invalid, Missing, Expired, Completed }
 
-internal sealed class RegistrationService(SurveyDb db, InvitationSms sms)
+internal sealed class RegistrationService(SurveyDb db, InvitationSms sms, CompletionSmsWorker completionSms)
 {
     internal const string Pending = "در انتظار ارسال";
 
@@ -121,12 +121,16 @@ internal sealed class RegistrationService(SurveyDb db, InvitationSms sms)
         var now = DateTime.UtcNow;
         var answers = string.Join(",", choices);
         var inserted = await db.Database.ExecuteSqlInterpolatedAsync($"""
-            INSERT INTO SurveyResponses (ParticipantId, BirthYear, Major, Degree, Job, Answers, CompletedAt)
-            SELECT Id, {input.BirthYear}, {major}, {degree}, {job}, {answers}, {now}
+            INSERT INTO SurveyResponses (ParticipantId, BirthYear, Major, Degree, Job, Answers, CompletedAt, CompletionSmsStatus)
+            SELECT Id, {input.BirthYear}, {major}, {degree}, {job}, {answers}, {now}, {Pending}
             FROM Participants WHERE TokenHash = {hash} AND Expires > {now}
             ON CONFLICT (ParticipantId) DO NOTHING
             """);
-        if (inserted == 1) return Submission.Saved;
+        if (inserted == 1)
+        {
+            completionSms.Notify();
+            return Submission.Saved;
+        }
         var latest = await InvitationAsync(token);
         return latest is null ? Submission.Missing : latest.Completed ? Submission.Completed : Submission.Expired;
     }

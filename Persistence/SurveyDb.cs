@@ -12,6 +12,7 @@ internal sealed class SurveyDb(DbContextOptions<SurveyDb> options) : DbContext(o
         builder.Entity<Participant>().HasIndex(row => row.Phone).IsUnique();
         builder.Entity<Participant>().HasIndex(row => row.TokenHash).IsUnique();
         builder.Entity<SurveyResponse>().HasKey(row => row.ParticipantId);
+        builder.Entity<SurveyResponse>().HasIndex(row => row.CompletionSmsStatus);
         builder.Entity<Participant>().HasOne(row => row.Response).WithOne()
             .HasForeignKey<SurveyResponse>(row => row.ParticipantId);
     }

@@ -7,5 +7,6 @@ internal sealed class SurveyResponse
     public string Job { get; set; } = "";
     public string Answers { get; set; } = "";
     public DateTime? CompletedAt { get; set; }
+    public string? CompletionSmsStatus { get; set; }
 }
 
