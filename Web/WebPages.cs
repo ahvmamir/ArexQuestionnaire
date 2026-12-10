@@ -83,13 +83,44 @@ internal static class WebPages
         _ => "report"
     };
 
+    internal static IResult LoginPage(HttpContext context, IAntiforgery csrf, bool invalid = false)
+    {
+        const string fields = """
+            <label class="login-field">
+                <span>نام کاربری</span>
+                <span class="login-input">
+                    <span class="login-field-icon" data-icon="account" aria-hidden="true"></span>
+                    <input name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" dir="auto" maxlength="120" required>
+                </span>
+            </label>
+            <label class="login-field">
+                <span>رمز عبور</span>
+                <span class="login-input">
+                    <span class="login-field-icon" data-icon="lock" aria-hidden="true"></span>
+                    <input name="password" type="password" autocomplete="current-password" maxlength="120" required>
+                </span>
+            </label>
+            """;
+        var notice = invalid ? "<p class='login-error' role='alert'>نام کاربری یا رمز عبور درست نیست.</p>" : "";
+        var form = Form(csrf, context, "/login", notice + fields, "ورود");
+        return Document("ورود", $"""
+            <main id="content" class="login-card">
+                <header class="login-heading">
+                    <div class="brand">{BrandLogo}</div>
+                    <h1>ورود به پنل</h1>
+                </header>
+                {form}
+            </main>
+            """, "public login", invalid ? StatusCodes.Status401Unauthorized : StatusCodes.Status200OK);
+    }
+
     internal static IResult Page(string title, string body, int status = 200) =>
         Document(title, $"<main id='content'><header class='brand'>{BrandLogo}</header><h1>{E(title)}</h1>{body}</main>", "public", status);
 
     private static IResult Document(string title, string body, string layout, int status) =>
         Results.Content($"""
             <!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-            <title>{E(title)} | آرکس تیم</title><link rel="stylesheet" href="/arex.css?v=4"><script src="/arex.js?v=3" defer></script></head>
+            <title>{E(title)} | آرکس تیم</title><link rel="stylesheet" href="/arex.css?v=5"><script src="/arex.js?v=3" defer></script></head>
             <body class="{layout}"><a class="skip" href="#content">رفتن به محتوا</a>{body}</body></html>
             """, "text/html; charset=utf-8", statusCode: status);
 }
