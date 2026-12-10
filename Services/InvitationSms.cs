@@ -3,7 +3,7 @@ using System.Text.Json;
 
 internal sealed class InvitationSms(HttpClient client, IConfiguration configuration, IWebHostEnvironment environment)
 {
-    internal async Task<(string Status, string? Preview)> SendAsync(string phone, string token)
+    internal async Task<(string Status, string? Preview)> SendAsync(string fullName, string phone, string token)
     {
         var path = $"/survey/{token}";
         var endpointValue = configuration["Sms:Endpoint"];
@@ -35,7 +35,13 @@ internal sealed class InvitationSms(HttpClient client, IConfiguration configurat
                         line_number = sender,
                         recipients = new[] { phone },
                         number_format = "english",
-                        text = "آرکس تیم | لینک پرسشنامه:\n" + link
+                        text = $"""
+                            {fullName} عزیز خوشحالیم که به خانواده آرکس تیم پیوستید
+                            آرکس تیم مسیری متفاوت برای اینده شغلی شما در نظر داره
+
+                            برای تکمیل اطلاعات خود وارد لینک زیر بشید :
+                            {link}
+                            """
                     });
                 }
                 else

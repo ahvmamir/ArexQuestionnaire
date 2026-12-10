@@ -58,13 +58,13 @@ internal sealed class RegistrationService(SurveyDb db, InvitationSms sms)
         try { await db.SaveChangesAsync(); }
         catch (DbUpdateException error) when (error.InnerException is Microsoft.Data.Sqlite.SqliteException { SqliteExtendedErrorCode: 2067 })
         { return (409, null); }
-        return (201, await DeliverAsync(person.Id, phone, token));
+        return (201, await DeliverAsync(person.Id, person.FullName, phone, token));
     }
 
     internal async Task<InvitationResult?> RetryAsync(int id, int? employeeId = null)
     {
         var person = await db.Participants.AsNoTracking().Where(row => row.Id == id && (employeeId == null || row.EmployeeId == employeeId) && row.Response == null)
-            .Select(row => new { row.Phone, row.TokenHash, row.Expires, row.Delivery }).SingleOrDefaultAsync();
+            .Select(row => new { row.FullName, row.Phone, row.TokenHash, row.Expires, row.Delivery }).SingleOrDefaultAsync();
         if (person is null || !new ParticipantSummary(id, "", person.Phone, person.Expires, person.Delivery, false, employeeId).CanRetry)
             return null;
 
@@ -74,12 +74,12 @@ internal sealed class RegistrationService(SurveyDb db, InvitationSms sms)
         var changed = await db.Participants.Where(row => row.Id == id && (employeeId == null || row.EmployeeId == employeeId) && row.Response == null && row.TokenHash == person.TokenHash)
             .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.TokenHash, hash)
                 .SetProperty(row => row.Expires, expires).SetProperty(row => row.Delivery, Pending));
-        return changed == 1 ? await DeliverAsync(id, person.Phone, token) : null;
+        return changed == 1 ? await DeliverAsync(id, person.FullName, person.Phone, token) : null;
     }
 
-    private async Task<InvitationResult> DeliverAsync(int id, string phone, string token)
+    private async Task<InvitationResult> DeliverAsync(int id, string fullName, string phone, string token)
     {
-        var (status, preview) = await sms.SendAsync(phone, token);
+        var (status, preview) = await sms.SendAsync(fullName, phone, token);
         var hash = Hash(token);
         await db.Participants.Where(row => row.Id == id && row.TokenHash == hash)
             .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.Delivery, status));
