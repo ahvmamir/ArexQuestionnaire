@@ -1,17 +1,13 @@
 using ClosedXML.Excel;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Playwright;
 using static WebPages;
 
 internal sealed record ReportTable(string Title, string[] Headings, IReadOnlyList<string[]> Rows);
 
 internal static partial class AdminRoutes
 {
-    private static readonly SemaphoreSlim PdfSlots = new(2);
-
-    private static async Task<IResult> Report(HttpContext context, IAntiforgery csrf, SurveyDb db,
-        IConfiguration configuration, ILogger<ReportTable> logger)
+    private static async Task<IResult> Report(HttpContext context, IAntiforgery csrf, SurveyDb db)
     {
         var report = await ParticipantReportTable(db);
         var query = context.Request.Query;
@@ -36,35 +32,7 @@ internal static partial class AdminRoutes
             return Results.File(stream.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "participants.xlsx");
         }
         var table = Table(report.Headings, report.Rows);
-        if (export == "pdf")
-        {
-            if (!await PdfSlots.WaitAsync(TimeSpan.FromSeconds(5), context.RequestAborted))
-                return Error(context, csrf, "سرویس PDF مشغول است. دوباره تلاش کنید.", "/report", 503);
-            try
-            {
-                using var playwright = await Playwright.CreateAsync();
-                await using var browser = await playwright.Chromium.LaunchAsync(new()
-                {
-                    Headless = true,
-                    ExecutablePath = configuration["Pdf:ChromePath"],
-                    Timeout = 15000
-                });
-                var page = await browser.NewPageAsync();
-                var pdfTables = report.Rows.Count == 0 ? table : string.Concat(report.Rows.Select(row =>
-                    Table(["مشخصات و پرسش‌ها", "مقدار و پاسخ"], report.Headings.Zip(row, (heading, value) => new[] { heading, value }).ToArray())));
-                await page.SetContentAsync($"<!doctype html><html dir='rtl' lang='fa'><meta charset='utf-8'><style>body{{font:12pt 'Noto Sans Arabic',Tahoma,sans-serif}} table{{width:100%;border-collapse:collapse}} th,td{{border:1px solid #9aafbd;padding:7px;text-align:right}} thead{{display:table-header-group}} tr{{break-inside:avoid}} .table+.table{{break-before:page}}</style><h1>{E(report.Title)}</h1>{pdfTables}</html>");
-                var pdf = await page.PdfAsync(new() { Format = "A4", Margin = new() { Top = "14mm", Bottom = "14mm", Left = "12mm", Right = "12mm" } });
-                return Results.File(pdf, "application/pdf", "participants.pdf");
-            }
-            catch (PlaywrightException error)
-            {
-                logger.LogWarning("PDF rendering failed ({ErrorType}).", error.GetType().Name);
-                return Error(context, csrf, "تولید PDF در دسترس نیست.", "/report", 503);
-            }
-            finally { PdfSlots.Release(); }
-        }
-        const string controls = "<div class='actions'><a class='button' href='/report?format=xlsx'>خروجی Excel</a>" +
-            "<a class='button' href='/report?format=pdf'>خروجی PDF</a></div>";
+        const string controls = "<div class='actions'><a class='button' href='/report?format=xlsx'>خروجی Excel</a></div>";
         return Panel(context, csrf, report.Title, controls + table);
     }
 

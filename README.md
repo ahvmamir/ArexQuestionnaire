@@ -79,7 +79,7 @@ dotnet publish -c Release
 
 ### آماده‌سازی یک‌باره
 
-پیش‌نیازها ASP.NET Core Runtime 10، GitHub CLI، curl و برای PDF مرورگر Chromium سازگار هستند. برای مخزن خصوصی، حساب GitHub روی سرور باید دسترسی خواندن Actions آن مخزن را داشته باشد. فایل‌های `deploy-from-github.sh`، `deploy.sh`، `arex.service` و `arex.env.example` را یک‌بار در یک پوشه روی سرور بگذارید. سپس از همان پوشه اجرا کنید.
+پیش‌نیازها ASP.NET Core Runtime 10، GitHub CLI و curl هستند. برای مخزن خصوصی، حساب GitHub روی سرور باید دسترسی خواندن Actions آن مخزن را داشته باشد. فایل‌های `deploy-from-github.sh`، `deploy.sh`، `arex.service` و `arex.env.example` را یک‌بار در یک پوشه روی سرور بگذارید. سپس از همان پوشه اجرا کنید.
 
 ```bash
 getent passwd arex >/dev/null || sudo useradd --system --user-group --no-create-home --shell /usr/sbin/nologin arex

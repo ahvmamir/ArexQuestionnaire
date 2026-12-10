@@ -205,7 +205,7 @@ internal static class WebPages
     private static IResult Document(string title, string body, string layout, int status) =>
         Results.Content($"""
             <!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-            <title>{E(title)} | آرکس تیم</title><link rel="stylesheet" href="/arex.css?v=12"><script src="/arex.js?v=8" defer></script></head>
+            <title>{E(title)} | آرکس تیم</title><link rel="stylesheet" href="/arex.css?v=13"><script src="/arex.js?v=9" defer></script></head>
             <body class="{layout}"><a class="skip" href="#content">رفتن به محتوا</a>{body}</body></html>
             """, "text/html; charset=utf-8", statusCode: status);
 }

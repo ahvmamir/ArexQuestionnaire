@@ -231,7 +231,7 @@ dialog{border-radius:1rem}
         stroke:none;
     }
 
-    .brand img { display:block; inline-size:7rem; block-size:auto }
+    .brand img { display:block; inline-size:9rem; max-inline-size:100%; block-size:auto }
 }
 
 @media screen {
@@ -469,7 +469,7 @@ dialog{border-radius:1rem}
     }
 
     .survey-card-header .brand img {
-        inline-size:clamp(3.75rem,12vw,6.25rem);
+        inline-size:clamp(5.5rem,16vw,8rem);
     }
 
     .survey-title-icon {
@@ -538,5 +538,43 @@ dialog{border-radius:1rem}
         grid-area:illustration;
         inline-size:100%;
         margin:0;
+    }
+}
+
+@media screen {
+    .panel:has(.registration-card) {
+        background:
+            radial-gradient(ellipse at 2% 5%, #eae1fa 0%, transparent 42%),
+            radial-gradient(ellipse at 76% 105%, #ede4fb 0%, transparent 42%),
+            #f8f6fc;
+    }
+
+    .workspace main:has(.registration-card) {
+        inline-size:min(100%, 43rem);
+        margin-inline:auto;
+        padding-block-start:clamp(1.25rem, 3.2vw, 3rem);
+    }
+
+    .workspace main:has(.registration-card) > h1 {
+        margin:0 0 clamp(1.15rem, 2.4vw, 2rem);
+        text-align:center;
+        font-size:clamp(1.65rem, 3.2vw, 2.5rem);
+        line-height:1.3;
+    }
+
+    .workspace .registration-card {
+        max-inline-size:none;
+        padding:clamp(1.1rem, 4vw, 2.25rem);
+        background:#fff;
+        box-shadow:0 .9rem 2.4rem #34206918, 0 .15rem .5rem #3420690c;
+    }
+
+    .panel:has(.registration-card) .sidebar .brand {
+        justify-content:center;
+        padding-block:.8rem;
+    }
+
+    .panel:has(.registration-card) .sidebar .brand img {
+        inline-size:10rem;
     }
 }

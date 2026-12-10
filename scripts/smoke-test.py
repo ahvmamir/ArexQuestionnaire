@@ -14,7 +14,6 @@ import zipfile
 parser = argparse.ArgumentParser()
 parser.add_argument("--url", default="http://127.0.0.1:5185")
 parser.add_argument("--admin", required=True)
-parser.add_argument("--pdf", action="store_true")
 args = parser.parse_args()
 import getpass
 admin_password = os.environ.get("AREX_TEST_ADMIN_PASSWORD") or getpass.getpass("Test admin password: ")
@@ -66,7 +65,7 @@ devices = [sign_in(args.admin, admin_password) for _ in range(3)]
 assert all(path == "/participants/new" for _, path in devices)
 admin = devices[0][0]
 submit(browser(), "/login", {"username": "0000000001", "password": "0000000001"}, status=401)
-for path in ("/dashboard", "/employees", "/questions", "/report"):
+for path in ("/dashboard", "/employees", "/questions"):
     request(admin, path, 404)
 with ThreadPoolExecutor(max_workers=3) as pool:
     invitations = list(pool.map(
@@ -91,8 +90,6 @@ with zipfile.ZipFile(io.BytesIO(xlsx)) as archive:
     assert all(f"StudentTest{i}".encode() in strings for i in range(1, 4))
     assert all(value.encode() in strings for value in ("1380", "Math", "BS", "Student"))
     assert b'r="R2"' in archive.read("xl/worksheets/sheet1.xml")
-if args.pdf:
-    assert request(admin, "/report?format=pdf")[0].startswith(b"%PDF-")
 submit(devices[1][0], "/logout", page="/participants")
 assert request(devices[1][0], "/participants")[1] == "/login"
 assert request(admin, "/participants")[1] == "/participants"

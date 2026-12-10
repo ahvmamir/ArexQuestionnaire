@@ -116,7 +116,7 @@ const buttonIcons = new Map([
     ['ورود', 'account'], ['تغییر رمز', 'lock'], ['خروج از حساب', 'logout'], ['ثبت و ارسال دعوت', 'send'],
     ['کارمند جدید', 'plus'], ['افزودن سؤال', 'plus'], ['ویرایش سؤال', 'edit'], ['غیرفعال‌سازی', 'lock'],
     ['فعال‌سازی', 'account'], ['ریست رمز', 'history'], ['صدور دعوتنامه مجدد', 'sms'], ['اعمال فیلتر', 'filter'],
-    ['انصراف', 'close'], ['نمایش نسخه', 'list'], ['خروجی Excel', 'export'], ['خروجی PDF', 'export'],
+    ['انصراف', 'close'], ['نمایش نسخه', 'list'], ['خروجی Excel', 'export'],
     ['قبلی', 'back'], ['بعدی', 'forward'], ['انتشار پرسشنامه', 'send']
 ]);
 for (const element of document.querySelectorAll('button, a.button, [data-icon]'))
