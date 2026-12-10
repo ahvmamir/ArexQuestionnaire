@@ -65,7 +65,7 @@ internal static class WebPages
             ? Page("لینک در دسترس نیست", "<p>مهلت این دعوت پایان یافته است.</p>", 404)
             : null;
     }
-    internal static IResult Panel(HttpContext context, IAntiforgery csrf, string title, string body, int status = 200)
+    internal static IResult Panel(HttpContext context, IAntiforgery csrf, string title, string body, int status = 200, bool showHeading = true)
     {
         context.Response.Headers["Referrer-Policy"] = "same-origin";
         (string Path, string Label)[] menu =
@@ -74,6 +74,7 @@ internal static class WebPages
         var links = string.Concat(menu.Select(item =>
             $"<a href='{item.Path}' {(context.Request.Path.Value == item.Path ? "aria-current='page'" : "")} data-icon='{NavigationIcon(item.Path)}'>{item.Label}</a>"));
         var logout = Form(csrf, context, "/logout", "", "خروج از حساب");
+        var heading = showHeading ? $"<h1>{E(title)}</h1>" : "";
         var chrome = $"""
             <aside class="sidebar" id="sidebar"><a class="brand" href="{home}">{BrandLogo}</a><nav aria-label="منوی اصلی">{links}</nav></aside>
             <div class="workspace"><header class="toolbar">
@@ -81,7 +82,7 @@ internal static class WebPages
             <a class="icon" href="{home}" data-back aria-label="بازگشت" data-icon="back"></a><a href="{home}">خانه</a><span aria-hidden="true">‹</span><span>{E(title)}</span></div>
             <div class="account"><details><summary aria-label="حساب کاربری" data-icon="account"><span>{E(context.User.Identity?.Name)}</span></summary>{logout}</details>
             <details><summary aria-label="گزینه‌ها" data-icon="more"></summary><a href="{home}">صفحهٔ اصلی</a></details></div></header>
-            <main id="content"><h1>{E(title)}</h1>{body}</main></div>
+            <main id="content">{heading}{body}</main></div>
             """;
         return Document(title, chrome, "panel", status);
     }
@@ -133,7 +134,7 @@ internal static class WebPages
     private static IResult Document(string title, string body, string layout, int status) =>
         Results.Content($"""
             <!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-            <title>{E(title)} | آرکس تیم</title><link rel="stylesheet" href="/arex.css?v=6"><script src="/arex.js?v=4" defer></script></head>
+            <title>{E(title)} | آرکس تیم</title><link rel="stylesheet" href="/arex.css?v=8"><script src="/arex.js?v=5" defer></script></head>
             <body class="{layout}"><a class="skip" href="#content">رفتن به محتوا</a>{body}</body></html>
             """, "text/html; charset=utf-8", statusCode: status);
 }

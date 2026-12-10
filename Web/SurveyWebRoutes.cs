@@ -27,18 +27,49 @@ internal static partial class WebRoutes
         var rows = string.Concat(records.Select(person =>
         {
             var retry = person.CanRetry
-                ? Form(csrf, context, $"/participants/{person.Id}/invite", "", "صدور دعوت تازه")
+                ? Form(csrf, context, $"/participants/{person.Id}/invite", "", "صدور دعوتنامه مجدد")
                 : "";
             var state = person.Completed ? "تکمیل شده" : person.Expires <= DateTime.UtcNow ? "منقضی" : "در انتظار پاسخ";
             var rowAction = RowAction($"/participants/{person.Id}", $"جزئیات {person.FullName}");
-            return $"<tr{rowAction}><td>{E(person.FullName)}</td><td class='phone-cell'><bdi dir='ltr'>{E(person.Phone)}</bdi></td><td><span class='status' data-state='{Status(person)}'>{state}</span></td><td>{E(person.Delivery)}{retry}</td></tr>";
+            return $"""
+                <tr{rowAction}>
+                    <td><span class="student-name"><span class="student-avatar" data-icon="account" aria-hidden="true"></span>{E(person.FullName)}</span></td>
+                    <td class="phone-cell"><bdi dir="ltr">{E(person.Phone)}</bdi></td>
+                    <td><span class="status" data-state="{Status(person)}">{state}</span></td>
+                    <td>{E(person.Delivery)}</td>
+                    <td><div class="row-actions">{retry}</div></td>
+                </tr>
+                """;
         }));
 
-        if (rows.Length == 0) rows = "<tr><td class='empty' colspan='4'>دانشجویی برای نمایش پیدا نشد.</td></tr>";
-        var table = $"<div class='table'><table><thead><tr><th>نام</th><th>موبایل</th><th>پرسشنامه</th><th>پیامک</th></tr></thead><tbody>{rows}</tbody></table></div>";
-        return Panel(context, csrf, "سوابق ثبت",
-            Filters("/participants", query["q"], filter, [("completed", "پاسخ داده‌شده"), ("pending", "در انتظار پاسخ"), ("expired", "منقضی")]) +
-            $"<p>{records.Length} دانشجو</p>" + table);
+        if (rows.Length == 0) rows = "<tr><td class='empty' colspan='5'>دانشجویی برای نمایش پیدا نشد.</td></tr>";
+        const string title = "سوابق ثبت";
+        var filters = Filters("/participants", query["q"], filter,
+            [("completed", "پاسخ داده‌شده"), ("pending", "در انتظار پاسخ"), ("expired", "منقضی")]);
+        var body = $"""
+            <section class="students-card" aria-labelledby="students-title">
+                <header class="students-heading">
+                    <span class="students-heading-icon" data-icon="list" aria-hidden="true"></span>
+                    <div><h1 id="students-title">{title}</h1><p>{records.Length} دانشجو</p></div>
+                </header>
+                {filters}
+                <div class="table" role="region" aria-label="جدول دانشجوها" tabindex="0">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th scope="col">نام</th>
+                                <th scope="col">موبایل</th>
+                                <th scope="col">پرسشنامه</th>
+                                <th scope="col">پیامک</th>
+                                <th scope="col">عملیات</th>
+                            </tr>
+                        </thead>
+                        <tbody>{rows}</tbody>
+                    </table>
+                </div>
+            </section>
+            """;
+        return Panel(context, csrf, title, body, showHeading: false);
     }
 
     private static async Task<IResult> StudentDetails(int id, HttpContext context, IAntiforgery csrf, SurveyDb db, RegistrationService service)
