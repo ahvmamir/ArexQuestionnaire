@@ -14,14 +14,14 @@ internal sealed class InvitationSms(HttpClient client, IConfiguration configurat
 
     private bool IsPreview => environment.IsDevelopment() && string.IsNullOrWhiteSpace(configuration["Sms:Endpoint"]);
 
-    internal async Task<(string Status, string? Preview)> SendAsync(string fullName, string phone, string token)
+    internal async Task<(SmsResult Result, string? Preview)> SendAsync(string fullName, string phone, string token)
     {
         var path = $"/survey/{token}";
         if (IsPreview)
-            return (Preview, path);
+            return (new(Preview), path);
         if (!Uri.TryCreate(configuration["PublicBaseUrl"], UriKind.Absolute, out var origin) ||
             origin.Scheme != "https" || origin.Query.Length > 0 || origin.Fragment.Length > 0 || origin.UserInfo.Length > 0)
-            return (IncompleteConfiguration, null);
+            return (new(IncompleteConfiguration), null);
 
         var link = origin.AbsoluteUri.TrimEnd('/') + path;
         var message = configuration["Sms:Provider"] == "FarazSimple"
@@ -33,7 +33,7 @@ internal sealed class InvitationSms(HttpClient client, IConfiguration configurat
                 {link}
                 """
             : SurveyContent.Invite + "\n" + link;
-        return ((await SendMessageAsync(phone, message, link, "Sms:PatternCode")).Status, null);
+        return (await SendMessageAsync(phone, message, link, "Sms:PatternCode"), null);
     }
 
     internal Task<SmsResult> SendCompletionAsync(string phone) =>

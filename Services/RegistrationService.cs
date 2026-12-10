@@ -73,17 +73,21 @@ internal sealed class RegistrationService(SurveyDb db, InvitationSms sms, Comple
         var expires = DateTime.UtcNow.AddDays(7);
         var changed = await db.Participants.Where(row => row.Id == id && (employeeId == null || row.EmployeeId == employeeId) && row.Response == null && row.TokenHash == person.TokenHash)
             .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.TokenHash, hash)
-                .SetProperty(row => row.Expires, expires).SetProperty(row => row.Delivery, Pending));
+                .SetProperty(row => row.Expires, expires).SetProperty(row => row.Delivery, Pending)
+                .SetProperty(row => row.InvitationSmsGatewayId, (long?)null)
+                .SetProperty(row => row.InvitationSmsDeliveryStatus, (string?)null)
+                .SetProperty(row => row.InvitationSmsCheckedAt, (DateTime?)null));
         return changed == 1 ? await DeliverAsync(id, person.FullName, person.Phone, token) : null;
     }
 
     private async Task<InvitationResult> DeliverAsync(int id, string fullName, string phone, string token)
     {
-        var (status, preview) = await sms.SendAsync(fullName, phone, token);
+        var (result, preview) = await sms.SendAsync(fullName, phone, token);
         var hash = Hash(token);
         await db.Participants.Where(row => row.Id == id && row.TokenHash == hash)
-            .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.Delivery, status));
-        return new(id, status, preview);
+            .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.Delivery, result.Status)
+                .SetProperty(row => row.InvitationSmsGatewayId, result.GatewayId));
+        return new(id, result.Status, preview);
     }
 
     internal Task<List<ParticipantSummary>> ListAsync(int? employeeId = null) => db.Participants.AsNoTracking()

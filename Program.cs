@@ -53,6 +53,12 @@ builder.Services.Configure<ForwardedHeadersOptions>(options => options.Forwarded
 builder.Services.AddAntiforgery();
 builder.Services.AddHttpClient<InvitationSms>(client => client.Timeout = TimeSpan.FromSeconds(10));
 builder.Services.AddScoped<RegistrationService>();
+builder.Services.AddHttpClient<FarazDeliveryReports>(client =>
+{
+    client.BaseAddress = new Uri("https://api.iranpayamak.com/ws/v1/");
+    client.Timeout = TimeSpan.FromSeconds(10);
+});
+builder.Services.AddHostedService<SmsDeliveryWorker>();
 builder.Services.AddSingleton<CompletionSmsWorker>();
 builder.Services.AddHostedService(services => services.GetRequiredService<CompletionSmsWorker>());
 builder.Services.AddOpenApi("v1");
