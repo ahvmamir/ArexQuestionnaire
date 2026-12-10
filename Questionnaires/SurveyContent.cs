@@ -9,13 +9,15 @@ internal static class SurveyContent
 
     internal const string TelegramChannel = "https://t.me/dollarclub_arex";
 
-    internal const string CompletionSms = $"""
+    internal const string CompletionSms = """
         دانشجوی عزیز
         تو اولین قدم مسیر رشد و یادگیری رو برداشتی
 
         از اینجا به بعد قراره با آموزش و همراهی ما ، قدم به قدم با دنیای بازار های مالی آشنا بشی
         فقط کافیه وارد کانال تلگرامی زیر بشی تا علاوه بر دانلود مدرک سمینار بتونی اولین دلار زندگیت رو بدست بیاری
-        {TelegramChannel}
+        @dollarclub_arex
+
+        آرکس تیم
         """;
 
     internal const string Completion = """

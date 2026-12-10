@@ -8,5 +8,8 @@ internal sealed class SurveyResponse
     public string Answers { get; set; } = "";
     public DateTime? CompletedAt { get; set; }
     public string? CompletionSmsStatus { get; set; }
+    public DateTime? CompletionSmsAttemptedAt { get; set; }
+    public int? CompletionSmsHttpStatus { get; set; }
+    public long? CompletionSmsGatewayId { get; set; }
 }
 

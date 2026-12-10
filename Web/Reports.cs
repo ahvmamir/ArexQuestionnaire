@@ -65,7 +65,16 @@ internal static partial class AdminRoutes
         }
         const string controls = "<div class='actions'><a class='button' href='/report?format=xlsx'>خروجی Excel</a>" +
             "<a class='button' href='/report?format=pdf'>خروجی PDF</a></div>";
-        return Panel(context, csrf, report.Title, controls + table);
+        var smsRows = await db.SurveyResponses.AsNoTracking().OrderBy(row => row.ParticipantId)
+            .Select(row => new { row.ParticipantId, row.CompletionSmsStatus, row.CompletionSmsAttemptedAt,
+                row.CompletionSmsHttpStatus, row.CompletionSmsGatewayId }).ToListAsync();
+        var smsTable = Table(["شناسهٔ دانشجو", "نتیجهٔ درخواست", "زمان تلاش (UTC)", "کد HTTP", "شناسهٔ ارسال فراز"],
+            smsRows.Select(row => new[] { row.ParticipantId.ToString(), row.CompletionSmsStatus ?? "ارسال ثبت نشده",
+                row.CompletionSmsAttemptedAt?.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture) ?? "",
+                row.CompletionSmsHttpStatus?.ToString() ?? "", row.CompletionSmsGatewayId?.ToString() ?? "" }).ToArray());
+        return Panel(context, csrf, report.Title, controls +
+            "<p><a href='#completion-sms'>نتیجهٔ پیامک تکمیل فرم</a></p>" + table +
+            "<h2 id='completion-sms'>پیامک تکمیل فرم</h2><p>پذیرش فراز یعنی درخواست پذیرفته شده است. وضعیت تحویل در پنل فراز بررسی می‌شود.</p>" + smsTable);
     }
 
     private static async Task<ReportTable> ParticipantReportTable(SurveyDb db)

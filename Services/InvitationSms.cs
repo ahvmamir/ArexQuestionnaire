@@ -1,6 +1,8 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 
+internal sealed record SmsResult(string Status, int? HttpStatus = null, long? GatewayId = null);
+
 internal sealed class InvitationSms(HttpClient client, IConfiguration configuration, IWebHostEnvironment environment)
 {
     internal const string Preview = "پیش‌نمایش";
@@ -30,18 +32,19 @@ internal sealed class InvitationSms(HttpClient client, IConfiguration configurat
                 {link}
                 """
             : SurveyContent.Invite + "\n" + link;
-        return (await SendMessageAsync(phone, message, link, "Sms:PatternCode"), null);
+        return ((await SendMessageAsync(phone, message, link, "Sms:PatternCode")).Status, null);
     }
 
-    internal Task<string> SendCompletionAsync(string phone) =>
-        IsPreview ? Task.FromResult(Preview) :
+    internal Task<SmsResult> SendCompletionAsync(string phone) =>
+        IsPreview ? Task.FromResult(new SmsResult(Preview)) :
         SendMessageAsync(phone, SurveyContent.CompletionSms, SurveyContent.TelegramChannel, "Sms:CompletionPatternCode");
 
-    private async Task<string> SendMessageAsync(string phone, string message, string link, string patternCodeKey)
+    private async Task<SmsResult> SendMessageAsync(string phone, string message, string link, string patternCodeKey)
     {
         if (!Uri.TryCreate(configuration["Sms:Endpoint"], UriKind.Absolute, out var endpoint) || endpoint.Scheme != "https")
-            return IncompleteConfiguration;
+            return new(IncompleteConfiguration);
 
+        int? httpStatus = null;
         try
         {
             using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
@@ -51,9 +54,9 @@ internal sealed class InvitationSms(HttpClient client, IConfiguration configurat
             {
                 if (configuration["Sms:ApiKey"] is not { Length: > 0 } key ||
                     configuration["Sms:Sender"] is not { Length: > 0 } sender)
-                    return IncompleteConfiguration;
+                    return new(IncompleteConfiguration);
                 if (!request.Headers.TryAddWithoutValidation("Api-Key", key))
-                    return IncompleteConfiguration;
+                    return new(IncompleteConfiguration);
                 request.Headers.Accept.ParseAdd("application/json");
                 if (provider == "FarazSimple")
                     request.Content = JsonContent.Create(new
@@ -66,7 +69,7 @@ internal sealed class InvitationSms(HttpClient client, IConfiguration configurat
                 else
                 {
                     if (configuration[patternCodeKey] is not { Length: > 0 } code)
-                        return IncompleteConfiguration;
+                        return new(IncompleteConfiguration);
                     request.Content = JsonContent.Create(new
                     {
                         code,
@@ -85,22 +88,24 @@ internal sealed class InvitationSms(HttpClient client, IConfiguration configurat
             }
 
             using var response = await client.SendAsync(request);
+            httpStatus = (int)response.StatusCode;
             if (!response.IsSuccessStatusCode)
-                return GatewayError;
+                return new(GatewayError, httpStatus);
             if (faraz)
             {
                 var result = await response.Content.ReadFromJsonAsync<FarazResult>();
                 if (result?.Status == "error")
-                    return GatewayError;
+                    return new(GatewayError, httpStatus);
                 if (result?.Status != "success" || result.Data is not > 0)
-                    return Unknown;
+                    return new(Unknown, httpStatus);
+                return new(Accepted, httpStatus, result.Data);
             }
 
-            return Accepted;
+            return new(Accepted, httpStatus);
         }
         catch (Exception error) when (error is HttpRequestException or TaskCanceledException or JsonException or NotSupportedException)
         {
-            return Unknown;
+            return new(Unknown, httpStatus);
         }
     }
 
