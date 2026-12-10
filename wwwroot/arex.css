@@ -207,6 +207,13 @@ dialog{border-radius:1rem}
     .survey-completion { margin:0; padding:clamp(1rem,4vw,2rem); line-height:1.9 }
     .survey-completion p:first-child { margin-block-start:0 }
     .survey-completion .destination { color:#56516a; font-size:.88rem; margin-block-end:0 }
+    .survey-trading-illustration {
+        display:block;
+        inline-size:min(100%,12.5rem);
+        block-size:auto;
+        margin:0 auto 1rem;
+    }
+
     .survey-completion .telegram-button {
         background:#086aa8;
         color:#fff;
@@ -507,5 +514,25 @@ dialog{border-radius:1rem}
     .registration-card button {
         justify-self:start;
         padding-inline:1.25rem;
+    }
+}
+
+@media screen and (min-width:42rem) {
+    .survey-completion {
+        display:grid;
+        grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);
+        grid-template-areas:"copy illustration";
+        align-items:start;
+        gap:clamp(1rem,3vw,2rem);
+    }
+
+    .survey-completion-copy {
+        grid-area:copy;
+    }
+
+    .survey-trading-illustration {
+        grid-area:illustration;
+        inline-size:100%;
+        margin:0;
     }
 }

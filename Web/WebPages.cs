@@ -119,11 +119,19 @@ internal static class WebPages
         if (person is null)
             return Page("لینک در دسترس نیست", "<p>لینک نامعتبر است یا مهلت آن پایان یافته است.</p>", 404);
         if (person.Completed)
-            return SurveyDocument("پاسخ‌های شما ثبت شد", "check-circle",
-                "<section class='survey-completion'>" +
-                string.Concat(SurveyContent.Completion.Split('\n').Select(line => $"<p>{E(line)}</p>")) +
-                "<a class='button telegram-button' data-icon='telegram' href='https://t.me/dollarclub_arex' rel='noreferrer'><span>کانال <bdi dir='ltr'>Arex</bdi> در تلگرام</span></a>" +
-                "<p class='destination'><bdi dir='ltr'>t.me/dollarclub_arex</bdi><br>در صورت محدودیت دسترسی، ممکن است برای باز کردن تلگرام به فیلترشکن نیاز داشته باشید.</p></section>");
+        {
+            var paragraphs = string.Concat(SurveyContent.Completion.Split('\n').Select(line => $"<p>{E(line)}</p>"));
+            return SurveyDocument("پاسخ‌های شما ثبت شد", "check-circle", $"""
+                <section class="survey-completion">
+                    <img class="survey-trading-illustration" src="/survey-trading-illustration.png" width="382" height="317" alt="" decoding="async">
+                    <div class="survey-completion-copy">
+                        {paragraphs}
+                        <a class="button telegram-button" data-icon="telegram" href="https://t.me/dollarclub_arex" rel="noreferrer"><span>کانال <bdi dir="ltr">Arex</bdi> در تلگرام</span></a>
+                        <p class="destination"><bdi dir="ltr">t.me/dollarclub_arex</bdi><br>در صورت محدودیت دسترسی، ممکن است برای باز کردن تلگرام به فیلترشکن نیاز داشته باشید.</p>
+                    </div>
+                </section>
+                """);
+        }
         return person.Expires <= DateTime.UtcNow
             ? Page("لینک در دسترس نیست", "<p>مهلت این دعوت پایان یافته است.</p>", 404)
             : null;
@@ -197,7 +205,7 @@ internal static class WebPages
     private static IResult Document(string title, string body, string layout, int status) =>
         Results.Content($"""
             <!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-            <title>{E(title)} | آرکس تیم</title><link rel="stylesheet" href="/arex.css?v=11"><script src="/arex.js?v=8" defer></script></head>
+            <title>{E(title)} | آرکس تیم</title><link rel="stylesheet" href="/arex.css?v=12"><script src="/arex.js?v=8" defer></script></head>
             <body class="{layout}"><a class="skip" href="#content">رفتن به محتوا</a>{body}</body></html>
             """, "text/html; charset=utf-8", statusCode: status);
 }
