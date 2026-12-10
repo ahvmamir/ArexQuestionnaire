@@ -101,8 +101,9 @@ internal sealed class InvitationSms(HttpClient client, IConfiguration configurat
                     return new(GatewayError, httpStatus, GatewayMessage: CleanError(Field(body, "messages")));
 
                 var data = Field(body, "data");
-                if (statusValue == "success" && data.ValueKind == JsonValueKind.Number &&
-                    data.TryGetInt64(out var gatewayId) && gatewayId > 0)
+                var id = data.ValueKind == JsonValueKind.Object ? Field(data, "id") : data;
+                if (statusValue == "success" && id.ValueKind == JsonValueKind.Number &&
+                    id.TryGetInt64(out var gatewayId) && gatewayId > 0)
                     return new(Accepted, httpStatus, gatewayId);
 
                 return new(Unknown, httpStatus, GatewayMessage: $"ساختار پاسخ فراز: {DescribeShape(body)}");
