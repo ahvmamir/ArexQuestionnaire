@@ -18,24 +18,38 @@ internal sealed class InvitationSms(HttpClient client, IConfiguration configurat
         {
             using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
             var link = origin.AbsoluteUri.TrimEnd('/') + path;
-            var farazPattern = configuration["Sms:Provider"] == "FarazPattern";
-            if (farazPattern)
+            var provider = configuration["Sms:Provider"];
+            var faraz = provider is "FarazPattern" or "FarazSimple";
+            if (faraz)
             {
                 if (configuration["Sms:ApiKey"] is not { Length: > 0 } key ||
-                    configuration["Sms:Sender"] is not { Length: > 0 } sender ||
-                    configuration["Sms:PatternCode"] is not { Length: > 0 } code)
+                    configuration["Sms:Sender"] is not { Length: > 0 } sender)
                     return ("تنظیمات ارسال ناقص", null);
                 if (!request.Headers.TryAddWithoutValidation("Api-Key", key))
                     return ("تنظیمات ارسال ناقص", null);
                 request.Headers.Accept.ParseAdd("application/json");
-                request.Content = JsonContent.Create(new
+                if (provider == "FarazSimple")
                 {
-                    code,
-                    attributes = new Dictionary<string, string> { [configuration["Sms:LinkVariable"] ?? "link"] = link },
-                    recipient = phone,
-                    line_number = sender,
-                    number_format = "english"
-                });
+                    request.Content = JsonContent.Create(new
+                    {
+                        line_number = sender,
+                        recipients = new[] { phone },
+                        text = "آرکس تیم | لینک پرسشنامه:\n" + link
+                    });
+                }
+                else
+                {
+                    if (configuration["Sms:PatternCode"] is not { Length: > 0 } code)
+                        return ("تنظیمات ارسال ناقص", null);
+                    request.Content = JsonContent.Create(new
+                    {
+                        code,
+                        attributes = new Dictionary<string, string> { [configuration["Sms:LinkVariable"] ?? "link"] = link },
+                        recipient = phone,
+                        line_number = sender,
+                        number_format = "english"
+                    });
+                }
             }
             else
             {
@@ -46,13 +60,12 @@ internal sealed class InvitationSms(HttpClient client, IConfiguration configurat
             using var response = await client.SendAsync(request);
             if (!response.IsSuccessStatusCode)
                 return ("خطای پنل", null);
-            if (farazPattern)
+            if (faraz)
             {
                 var result = await response.Content.ReadFromJsonAsync<FarazResult>();
                 if (result?.Status == "error")
                     return ("خطای پنل", null);
-                if (response.StatusCode != System.Net.HttpStatusCode.Created ||
-                    result?.Status != "success" || result.Data is not > 0)
+                if (result?.Status != "success" || result.Data is not > 0)
                     return ("نتیجه ارسال نامشخص", null);
             }
             return ("پذیرفته‌شده توسط پنل", null);
