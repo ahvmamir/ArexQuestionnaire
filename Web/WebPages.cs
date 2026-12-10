@@ -11,46 +11,106 @@ internal static class WebPages
     internal static string Field(string name, string label, string type = "text", string? value = null, int maxLength = 120, bool autofocus = false, string? icon = null)
     {
         var input = $"<input name='{name}' type='{type}' value='{E(value)}' maxlength='{maxLength}' required{(autofocus ? " autofocus" : "")}>";
-        return icon is null
-            ? $"<label>{E(label)}{input}</label>"
+        return FieldLabel(label, input, icon);
+    }
+
+    private static string FieldLabel(string label, string control, string? icon) =>
+        icon is null
+            ? $"<label>{E(label)}{control}</label>"
             : $"""
                 <label class="icon-field">
                     <span>{E(label)}</span>
                     <span class="field-control">
                         <span class="field-icon" data-icon="{E(icon)}" aria-hidden="true"></span>
-                        {input}
+                        {control}
                     </span>
                 </label>
                 """;
-    }
+
     internal static string Form(IAntiforgery csrf, HttpContext context, string path, string fields, string button, bool customButton = false)
     {
         var tokens = csrf.GetAndStoreTokens(context);
         return $"<form method='post' action='{E(path)}'><input type='hidden' name='{E(tokens.FormFieldName)}' value='{E(tokens.RequestToken)}'>{fields}{(customButton ? "" : $"<button>{E(button)}</button>")}</form>";
     }
-    private static string SelectField(string name, string label, IEnumerable<string> options, string? selected, Func<string, string>? display = null) =>
-        $"<label>{E(label)}<select name='{name}' required><option value=''>انتخاب کنید</option>" +
-        string.Concat(options.Select(option => $"<option value='{E(option)}'{(option == selected ? " selected" : "")}>{E(display?.Invoke(option) ?? option)}</option>")) +
-        "</select></label>";
+    private static string SelectField(string name, string label, IEnumerable<string> options, string? selected, string icon, Func<string, string>? display = null)
+    {
+        var choices = string.Concat(options.Select(option =>
+            $"<option value='{E(option)}'{(option == selected ? " selected" : "")}>{E(display?.Invoke(option) ?? option)}</option>"));
+        return FieldLabel(label, $"<select name='{name}' required><option value=''>انتخاب کنید</option>{choices}</select>", icon);
+    }
 
     internal static IResult SurveyForm(IAntiforgery csrf, HttpContext context, string token, string fullName, Question[] questions, IFormCollection? previous = null)
     {
         var year = RegistrationService.CurrentBirthYear;
         var years = Enumerable.Range(year - 120, 121).Reverse().Select(value => value.ToString(System.Globalization.CultureInfo.InvariantCulture));
         var fields = $"<section data-step aria-labelledby='student-greeting'><h2 id='student-greeting'>سلام {E(fullName)}</h2>" +
-            SelectField("year", "سال تولد شمسی", years, RegistrationService.Digits(previous?["year"].ToString() ?? ""),
+            SelectField("year", "سال تولد شمسی", years, RegistrationService.Digits(previous?["year"].ToString() ?? ""), "calendar",
                 value => string.Concat(value.Select(digit => (char)('۰' + digit - '0')))) +
-            "<div class='field-pair'>" + Field("major", "رشته تحصیلی", value: previous?["major"], maxLength: 150) +
-            SelectField("degree", "مقطع", ["زیر دیپلم", "دیپلم", "کاردانی", "کارشناسی", "کارشناسی ارشد", "دکتری", "سایر"], previous?["degree"]) + "</div>" +
-            SelectField("job", "شغل", ["دانش‌آموز", "دانشجو", "کارمند", "شغل آزاد", "خانه‌دار", "بازنشسته", "جویای کار", "سایر"], previous?["job"]) + "</section>";
-        fields += string.Concat(questions.Select((question, index) => $"<section data-step><fieldset><legend>{E(question.Title)}</legend>" +
-            string.Concat(question.Options.Select(option =>
-                $"<label class='option'><input type='radio' name='q{index}' value='{E(option.Code)}' required {(previous?[$"q{index}"].ToString() == option.Code ? "checked" : "")}>{E(option.Label)}</label>")) + "</fieldset></section>"));
+            "<div class='field-pair'>" + Field("major", "رشته تحصیلی", value: previous?["major"], maxLength: 150, icon: "book") +
+            SelectField("degree", "مقطع", ["زیر دیپلم", "دیپلم", "کاردانی", "کارشناسی", "کارشناسی ارشد", "دکتری", "سایر"], previous?["degree"], "graduation") + "</div>" +
+            SelectField("job", "شغل", ["دانش‌آموز", "دانشجو", "کارمند", "شغل آزاد", "خانه‌دار", "بازنشسته", "جویای کار", "سایر"], previous?["job"], "briefcase") + "</section>";
+        fields += string.Concat(questions.Select((question, index) => SurveyStep(question, index, previous?[$"q{index}"].ToString())));
         fields += "<div class='step-actions' hidden><button type='button' data-prev>قبلی</button><button type='button' data-next>بعدی</button><button type='submit' data-submit>ثبت پاسخ‌ها</button></div><noscript><button type='submit'>ثبت پاسخ‌ها</button></noscript>";
         var note = previous is null ? "" : "<p role='alert'>سال تولد و همه فیلدها و پاسخ‌ها را بررسی کنید.</p>";
         var progress = $"<div class='progress' hidden aria-live='polite'><span></span><progress max='{questions.Length + 1}' value='1'></progress></div>";
-        return Page("پرسشنامه آرکس تیم", $"<div id='wizard'>{progress}{note}{Form(csrf, context, $"/survey/{token}", fields, "ثبت پاسخ‌ها", customButton: true)}</div>", previous is null ? 200 : 400);
+        const string title = "پرسشنامه آرکس تیم";
+        var form = Form(csrf, context, $"/survey/{token}", fields, "ثبت پاسخ‌ها", customButton: true);
+        return Document(title, $"""
+            <main id="content">
+                <section class="survey-card" aria-labelledby="survey-title">
+                    <header class="survey-card-header">
+                        <h1 id="survey-title">
+                            <span class="survey-title-icon" data-icon="clipboard" aria-hidden="true"></span>
+                            <span>{title}</span>
+                        </h1>
+                        <div class="brand">{BrandLogo}</div>
+                    </header>
+                    <div id="wizard">{progress}{note}{form}</div>
+                </section>
+            </main>
+            """, "public survey", previous is null ? 200 : 400);
     }
+
+    private static string SurveyStep(Question question, int index, string? previous)
+    {
+        var options = string.Concat(question.Options.Select(option =>
+            $"<label class='option'><input type='radio' name='q{index}' value='{E(option.Code)}' required {(previous == option.Code ? "checked" : "")}>{E(option.Label)}</label>"));
+        return $"""
+            <section data-step>
+                <fieldset>
+                    <legend class="survey-question">
+                        <span class="survey-question-title">
+                            <span class="field-icon" data-icon="{SurveyQuestionIcon(question)}" aria-hidden="true"></span>
+                            <span>{E(question.Title)}</span>
+                        </span>
+                    </legend>
+                    {options}
+                </fieldset>
+            </section>
+            """;
+    }
+
+    private static string SurveyQuestionIcon(Question question)
+    {
+        foreach (var option in question.Options)
+        {
+            var icon = option.Code switch
+            {
+                "InterestedButDontKnowHow" or "WantToLearnMore" => "book",
+                "Smartphone" or "LaptopOrPC" => "devices",
+                "LessThan30Min" or "Between30MinAnd1Hour" => "clock",
+                "BasicInfo" or "TradingExperience" => "chart",
+                "FinancialIndependence" or "SkillForFutureCareer" => "target",
+                "LessThan5M" or "PreferNotToSay" => "wallet",
+                _ => null
+            };
+            if (icon is not null)
+                return icon;
+        }
+
+        return "question";
+    }
+
     internal static IResult? SurveyState(InvitationState? person)
     {
         if (person is null)
@@ -134,7 +194,7 @@ internal static class WebPages
     private static IResult Document(string title, string body, string layout, int status) =>
         Results.Content($"""
             <!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-            <title>{E(title)} | آرکس تیم</title><link rel="stylesheet" href="/arex.css?v=8"><script src="/arex.js?v=5" defer></script></head>
+            <title>{E(title)} | آرکس تیم</title><link rel="stylesheet" href="/arex.css?v=10"><script src="/arex.js?v=7" defer></script></head>
             <body class="{layout}"><a class="skip" href="#content">رفتن به محتوا</a>{body}</body></html>
             """, "text/html; charset=utf-8", statusCode: status);
 }

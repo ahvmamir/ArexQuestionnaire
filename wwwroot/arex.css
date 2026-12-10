@@ -63,7 +63,7 @@ body{font-family:Vazirmatn,Tahoma,Arial,sans-serif}
 .toolbar .account summary{background:#fff8;border-radius:.6rem;gap:.35rem}
 .workspace main{max-width:86rem}.workspace h1{font-weight:830;letter-spacing:-.025em}
 .public main>.brand{display:inline-flex;padding:.22rem .65rem;border-radius:.65rem;background:#fff9}
-.public main>form,.public main>#wizard section{box-shadow:var(--soft-shadow)}
+.public main>form{box-shadow:var(--soft-shadow)}
 .public main>form{max-width:33rem}
 section,.card,.table,dialog{box-shadow:var(--soft-shadow)}
 .card{position:relative;overflow:hidden;background:linear-gradient(155deg,#fff,#edf5ff);text-decoration:none;font-weight:570;transition:box-shadow .16s,border-color .16s}
@@ -178,10 +178,28 @@ dialog{border-radius:1rem}
     :is(.panel,.public) :is(input,textarea,select) { accent-color:#5700df }
     :is(.panel,.public) :is(button,.button) { border-radius:.7rem }
     .public #wizard button[type=submit] { background:var(--accent) }
-    .public #wizard .step-actions { background:#faf9fd; border-color:var(--border) }
+    .public #wizard .step-actions { background:transparent; border-color:var(--border) }
     .public .progress progress { accent-color:#552bdc }
     .public .option:has(input:checked) { background:#f0eaff; border-color:#7449dc }
     .public .option input { accent-color:#5700df }
+    #wizard .progress { color:#512792; font-weight:650 }
+    #wizard [data-prev] { background:#f0e9fe; color:#512792 }
+    #wizard .icon-field { margin-block:.5rem }
+    #wizard .field-pair { grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)) }
+
+    .survey-question {
+        max-inline-size:100%;
+        margin-block-end:.55rem;
+    }
+
+    .survey-question-title {
+        display:flex;
+        align-items:center;
+        gap:.65rem;
+        line-height:1.55;
+        overflow-wrap:anywhere;
+    }
+
     .panel .table th { background:#ede9f7; color:#30204e }
     .panel .table th[aria-sort] { background:#e2d8fa }
     .panel .table tbody tr:nth-child(even) { background:#f7f4fc }
@@ -209,7 +227,7 @@ dialog{border-radius:1rem}
         inset-inline-start:.5rem;
     }
 
-    .login .login-card, .registration-card, .students-card {
+    .login .login-card, .registration-card, .students-card, .survey-card {
         inline-size:100%;
         margin:0;
         padding:clamp(1.25rem,5vw,2.25rem);
@@ -291,7 +309,7 @@ dialog{border-radius:1rem}
         outline-offset:2px;
     }
 
-    .field-icon, .students-heading-icon, .student-avatar {
+    .field-icon, .students-heading-icon, .student-avatar, .survey-title-icon {
         display:grid;
         flex:none;
         place-items:center;
@@ -302,14 +320,14 @@ dialog{border-radius:1rem}
         border-radius:.55rem;
     }
 
-    .icon-field .field-control input {
+    .icon-field .field-control :is(input,select) {
         min-inline-size:0;
         border:0;
         background:transparent;
         font-weight:400;
     }
 
-    .icon-field .field-control input:focus-visible {
+    .icon-field .field-control :is(input,select):focus-visible {
         outline:none;
     }
 
@@ -392,9 +410,83 @@ dialog{border-radius:1rem}
         color:#512792;
     }
 
+    .public.survey main {
+        max-inline-size:52rem;
+    }
+
+    .survey-card {
+        padding:clamp(.85rem,3vw,1.6rem);
+        background:linear-gradient(150deg,#f3ebff,#faf8ff 12rem,#fdfcff);
+    }
+
+    .survey-card-header {
+        display:flex;
+        align-items:center;
+        justify-content:space-between;
+        flex-wrap:wrap;
+        gap:.75rem;
+        margin-block-end:1.15rem;
+    }
+
+    .public .survey-card-header h1 {
+        display:flex;
+        align-items:center;
+        gap:.65rem;
+        min-inline-size:0;
+        margin:0;
+        font-size:clamp(1.2rem,4vw,1.85rem);
+    }
+
+    .survey-card-header .brand {
+        padding:.35rem .55rem;
+        background:var(--paper);
+        border:1px solid var(--border);
+        border-radius:.75rem;
+    }
+
+    .survey-card-header .brand img {
+        inline-size:clamp(3.75rem,12vw,6.25rem);
+    }
+
+    .survey-title-icon {
+        inline-size:clamp(2.5rem,9vw,3rem);
+        block-size:clamp(2.5rem,9vw,3rem);
+        font-size:1.25rem;
+        border-radius:.8rem;
+    }
+
+    .survey-card .progress progress {
+        margin-block-start:.35rem;
+    }
+
+    .survey-card #wizard form {
+        margin-block:.85rem 0;
+    }
+
+    .survey-card #wizard [data-step] {
+        margin-block:.85rem;
+        padding:clamp(.85rem,3vw,1.4rem);
+        border-radius:1rem;
+        box-shadow:0 6px 20px #2113530a;
+    }
+
     .login-error {
         margin:0;
         font-size:.9rem;
+    }
+}
+
+@media screen and (max-width:760px) {
+    .public.survey main {
+        padding-block-end:calc(5rem + env(safe-area-inset-bottom));
+    }
+
+    .survey-card #wizard {
+        padding-block-end:0;
+    }
+
+    .public #wizard .step-actions {
+        background:#faf9fd;
     }
 }
 
