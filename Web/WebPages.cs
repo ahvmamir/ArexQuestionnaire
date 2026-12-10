@@ -7,25 +7,34 @@ internal static class WebPages
     internal static string RowAction(string destination, string label) =>
         $" data-row-href='{E(destination)}' tabindex='0' aria-label='{E(label)}'";
 
-    internal static string Field(string name, string label, string type = "text", string? value = null, int maxLength = 120) =>
-        $"<label>{E(label)}<input name='{name}' type='{type}' value='{E(value)}' maxlength='{maxLength}' required></label>";
+    internal static string Field(string name, string label, string type = "text", string? value = null, int maxLength = 120, bool autofocus = false) =>
+        $"<label>{E(label)}<input name='{name}' type='{type}' value='{E(value)}' maxlength='{maxLength}' required{(autofocus ? " autofocus" : "")}></label>";
     internal static string Form(IAntiforgery csrf, HttpContext context, string path, string fields, string button, bool customButton = false)
     {
         var tokens = csrf.GetAndStoreTokens(context);
         return $"<form method='post' action='{E(path)}'><input type='hidden' name='{E(tokens.FormFieldName)}' value='{E(tokens.RequestToken)}'>{fields}{(customButton ? "" : $"<button>{E(button)}</button>")}</form>";
     }
-    internal static IResult SurveyForm(IAntiforgery csrf, HttpContext context, string token, Question[] questions, IFormCollection? previous = null)
+    private static string SelectField(string name, string label, IEnumerable<string> options, string? selected, Func<string, string>? display = null) =>
+        $"<label>{E(label)}<select name='{name}' required><option value=''>انتخاب کنید</option>" +
+        string.Concat(options.Select(option => $"<option value='{E(option)}'{(option == selected ? " selected" : "")}>{E(display?.Invoke(option) ?? option)}</option>")) +
+        "</select></label>";
+
+    internal static IResult SurveyForm(IAntiforgery csrf, HttpContext context, string token, string fullName, Question[] questions, IFormCollection? previous = null)
     {
-        var fields = "<section data-step><h2>اطلاعات شما</h2>" +
-            Field("year", "سال تولد شمسی", value: previous?["year"]) + Field("major", "رشته تحصیلی", value: previous?["major"], maxLength: 150) +
-            Field("degree", "مقطع", value: previous?["degree"]) + Field("job", "شغل", value: previous?["job"], maxLength: 150) + "</section>";
+        var year = RegistrationService.CurrentBirthYear;
+        var years = Enumerable.Range(year - 120, 121).Reverse().Select(value => value.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        var fields = $"<section data-step aria-labelledby='student-greeting'><h2 id='student-greeting'>سلام {E(fullName)}</h2>" +
+            SelectField("year", "سال تولد شمسی", years, RegistrationService.Digits(previous?["year"].ToString() ?? ""),
+                value => string.Concat(value.Select(digit => (char)('۰' + digit - '0')))) +
+            "<div class='field-pair'>" + Field("major", "رشته تحصیلی", value: previous?["major"], maxLength: 150) +
+            SelectField("degree", "مقطع", ["زیر دیپلم", "دیپلم", "کاردانی", "کارشناسی", "کارشناسی ارشد", "دکتری", "سایر"], previous?["degree"]) + "</div>" +
+            SelectField("job", "شغل", ["دانش‌آموز", "دانشجو", "کارمند", "شغل آزاد", "خانه‌دار", "بازنشسته", "جویای کار", "سایر"], previous?["job"]) + "</section>";
         fields += string.Concat(questions.Select((question, index) => $"<section data-step><fieldset><legend>{E(question.Title)}</legend>" +
             string.Concat(question.Options.Select(option =>
                 $"<label class='option'><input type='radio' name='q{index}' value='{E(option.Code)}' required {(previous?[$"q{index}"].ToString() == option.Code ? "checked" : "")}>{E(option.Label)}</label>")) + "</fieldset></section>"));
-        fields += "<section data-step><h2>مرور و ثبت نهایی</h2><p>پیش از ثبت نهایی، پاسخ‌ها را بررسی کنید.</p><ol data-review></ol></section>";
         fields += "<div class='step-actions' hidden><button type='button' data-prev>قبلی</button><button type='button' data-next>بعدی</button><button type='submit' data-submit>ثبت پاسخ‌ها</button></div><noscript><button type='submit'>ثبت پاسخ‌ها</button></noscript>";
         var note = previous is null ? "" : "<p role='alert'>سال تولد و همه فیلدها و پاسخ‌ها را بررسی کنید.</p>";
-        var progress = $"<div class='progress' hidden aria-live='polite'><span></span><progress max='{questions.Length + 2}' value='1'></progress></div>";
+        var progress = $"<div class='progress' hidden aria-live='polite'><span></span><progress max='{questions.Length + 1}' value='1'></progress></div>";
         return Page("پرسشنامه آرکس تیم", $"<div id='wizard'>{progress}{note}{Form(csrf, context, $"/survey/{token}", fields, "ثبت پاسخ‌ها", customButton: true)}</div>", previous is null ? 200 : 400);
     }
     internal static IResult? SurveyState(InvitationState? person)

@@ -101,11 +101,6 @@ button:enabled:hover,.button:hover{filter:brightness(.95)}
 input:not([type=hidden]),textarea,select{accent-color:#215c90}
 [role=alert]{padding:.65rem .85rem;border-inline-start:4px solid #9a3444;background:#fff0f2;border-radius:.45rem;color:#802739}
 dialog{border-radius:1rem}
-#wizard [data-review]{list-style:none;padding:0;margin:0}
-#wizard [data-review] li{padding:.75rem 0;border-bottom:1px solid var(--border)}
-#wizard [data-review] li:last-child{border-bottom:0}
-#wizard [data-review] p{margin:.25rem 0;color:#3d5969}
-#wizard [data-review] button{margin:0}
 #wizard [data-step]:focus{outline:none}
 @media(max-width:760px){[data-menu]{display:inline-grid}.toolbar{padding:.4rem}.toolbar .navigation{gap:.23rem}.toolbar .navigation>span:last-child{max-width:27vw;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.sidebar{background:#e6f1fc}.grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr))}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -151,4 +146,64 @@ dialog{border-radius:1rem}
     #wizard{padding-bottom:calc(5rem + env(safe-area-inset-bottom))}
     #wizard .step-actions{position:fixed;inset:auto 0 0;z-index:4;padding:.55rem 1rem calc(.55rem + env(safe-area-inset-bottom));background:#f9fdfdf5;border-top:1px solid #c5d9dc;box-shadow:0 -4px 16px #163b4018}
     #wizard .step-actions button{margin:0;min-width:6.25rem}
+}
+
+.field-pair {
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:.75rem;
+}
+.field-pair label { min-width:0 }
+[data-registration] { max-width:32rem }
+[data-registration] form { padding:clamp(.75rem,3vw,1.15rem); margin-block:.55rem }
+[data-registration] label { margin-block:.3rem }
+[data-registration] input[type=tel] { direction:ltr; text-align:start; max-width:15rem }
+.registration-notice { width:fit-content; padding:.35rem .65rem; font-size:.92rem }
+
+@media screen {
+    :is(.panel,.public) {
+        color-scheme:dark;
+        --ink:#e7f2f1;
+        --muted:#a9c2c3;
+        --accent:#17766e;
+        --border:#304749;
+        --paper:#131e20;
+        --light:#18282a;
+        --soft-shadow:0 12px 30px #0004;
+        background:#0b1416 radial-gradient(ellipse at 94% 0%,#124347 0%,transparent 42rem) fixed;
+    }
+    :is(.panel,.public) a { color:#82e0d1 }
+    .panel .sidebar { background:#101e20; border-color:var(--border) }
+    :is(.panel,.public) .brand { color:var(--ink); background:transparent }
+    .panel .sidebar :is(a:hover,[aria-current=page]) { color:#b5fff2; background:#174447; box-shadow:inset -3px 0 #59d6c6 }
+    .panel .toolbar { background:#111f21; border-color:var(--border) }
+    .panel .toolbar :is(summary,.icon,.account details>a,.account details>form) { background:#192b2e; color:var(--ink) }
+    .panel .toolbar .navigation>span { color:var(--muted) }
+    :is(.panel,.public) :is(input:not([type=hidden]):not([type=radio]),textarea,select) {
+        background:#0e1a1c;
+        border-color:#426164;
+        color:var(--ink);
+        accent-color:#63decb;
+    }
+    :is(.panel,.public) :focus-visible { outline-color:#7eead9 }
+    :is(.panel,.public) :is(button,.button) { color:#fff }
+    :is(.panel,.public) :is(.secondary,[data-prev]) { background:#21393c; border-color:#426164; color:var(--ink) }
+    .panel .danger { color:#802739 }
+    .panel .grid .card:nth-child(n) { color:var(--ink); background:linear-gradient(145deg,#172e31,#121c1e) }
+    .panel .grid .card:nth-child(n)::before { background:#205457; opacity:.35 }
+    .panel .card strong { color:#abf2e7 }
+    .panel .table { background:#131e20 }
+    .panel .table th { background:#203638; color:var(--ink); border-color:var(--border) }
+    .panel .table th[aria-sort] { background:#235154 }
+    .panel .table .sort-header { color:inherit }
+    .panel .table tbody tr:nth-child(odd) { background:#131e20 }
+    .panel .table tbody tr:nth-child(even) { background:#19282b }
+    .panel .table tbody tr:hover { background:#20393b }
+    .panel [data-row-href]:focus-visible { outline-color:#7eead9 }
+    .panel .registration-notice[data-tone=success] { background:#163e30; color:#b3f5d6; border-color:#427f65 }
+    .panel .registration-notice[data-tone=error] a { color:inherit }
+    .public #wizard .step-actions { background:#101e20; border-color:var(--border) }
+    .public .progress progress { accent-color:#54cabc }
+    .public .option:has(input:checked) { background:#193d39; border-color:#60b9aa }
+    .public .option input { accent-color:#63decb }
 }

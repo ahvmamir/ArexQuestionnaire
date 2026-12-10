@@ -29,7 +29,6 @@ if (wizard) {
     const prev = form.querySelector('[data-prev]');
     const submit = form.querySelector('[data-submit]');
     form.noValidate = true;
-    const review = form.querySelector('[data-review]');
     const bar = wizard.querySelector('.progress');
     let index = 0;
     function show(focus = true) {
@@ -39,35 +38,13 @@ if (wizard) {
         prev.disabled = index === 0;
         next.hidden = index === steps.length - 1;
         submit.hidden = !next.hidden;
-        if (next.hidden) {
-            review.replaceChildren();
-            steps.slice(0, -1).forEach((step, position) => {
-                const item = document.createElement('li');
-                const heading = document.createElement('strong');
-                heading.textContent = step.querySelector('h2, legend').textContent;
-                const text = document.createElement('p');
-                const inputs = step.querySelectorAll('input:not([type=radio]), input:checked');
-                text.textContent = [...inputs].map(input => position === 0
-                    ? input.closest('label').textContent.trim() + ' — ' + input.value
-                    : input.closest('label').textContent.trim()).join(' · ');
-                const edit = document.createElement('button');
-                edit.type = 'button';
-                edit.className = 'secondary compact';
-                edit.textContent = 'ویرایش';
-                edit.setAttribute('aria-label', 'ویرایش ' + heading.textContent);
-                decorate(edit, 'edit');
-                edit.addEventListener('click', () => { index = position; show(); });
-                item.append(heading, text, edit);
-                review.append(item);
-            });
-        }
         if (focus) {
             steps[index].tabIndex = -1;
             steps[index].focus();
         }
     }
     function advance() {
-        const invalid = [...steps[index].querySelectorAll('input')].find(input => !input.validity.valid);
+        const invalid = [...steps[index].querySelectorAll('input, select')].find(input => !input.validity.valid);
         if (invalid) invalid.reportValidity();
         else if (index < steps.length - 1) { index += 1; show(); }
     }
@@ -81,12 +58,12 @@ if (wizard) {
             advance();
             return;
         }
-        const invalidStep = steps.findIndex(step => [...step.querySelectorAll('input')].some(input => !input.validity.valid));
+        const invalidStep = steps.findIndex(step => [...step.querySelectorAll('input, select')].some(input => !input.validity.valid));
         if (invalidStep >= 0) {
             event.preventDefault();
             index = invalidStep;
             show();
-            [...steps[index].querySelectorAll('input')].find(input => !input.validity.valid).reportValidity();
+            [...steps[index].querySelectorAll('input, select')].find(input => !input.validity.valid).reportValidity();
         }
     });
     show(false);
@@ -244,6 +221,15 @@ if (registration) {
     const form = registration.querySelector('form');
     const notice = registration.querySelector('[data-registration-notice]');
     const button = form.querySelector('button');
+    const fields = [...form.querySelectorAll('input:not([type=hidden])')];
+    form.addEventListener('keydown', event => {
+        if (event.key !== 'Enter' || event.isComposing || !fields.includes(event.target)) return;
+        event.preventDefault();
+        if (event.repeat || button.disabled || !event.target.reportValidity()) return;
+        const next = fields[fields.indexOf(event.target) + 1];
+        if (next) next.focus();
+        else form.requestSubmit(button);
+    });
     function inform(message, isError, preview) {
         notice.setAttribute('role', isError ? 'alert' : 'status');
         notice.dataset.tone = isError ? 'error' : 'success';
@@ -265,7 +251,10 @@ if (registration) {
             const response = await fetch(form.action, {method:'POST', body:new FormData(form), headers:{Accept:'application/json'}});
             const data = await response.json();
             inform(data.message, !response.ok, data.preview);
-            if (response.ok) form.reset();
+            if (response.ok) {
+                form.reset();
+                fields[0].focus({preventScroll: true});
+            }
         } catch {
             inform('نتیجهٔ ثبت دریافت نشد. پیش از تلاش دوباره، سوابق ثبت را بررسی کنید.', true);
         } finally {

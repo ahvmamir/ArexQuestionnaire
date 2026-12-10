@@ -95,7 +95,8 @@ internal static partial class WebRoutes
     private static async Task<IResult> Open(string token, HttpContext context, IAntiforgery csrf, RegistrationService service, SurveyDb db)
     {
         var state = await service.InvitationAsync(token);
-        return SurveyState(state) ?? SurveyForm(csrf, context, token, await Questionnaires.ForInvitation(db, state!.QuestionnaireId));
+        if (SurveyState(state) is { } finished) return finished;
+        return SurveyForm(csrf, context, token, state!.FullName, await Questionnaires.ForInvitation(db, state.QuestionnaireId));
     }
 
     private static async Task<IResult> Complete(string token, HttpContext context, IAntiforgery csrf, RegistrationService service, SurveyDb db)
@@ -109,7 +110,7 @@ internal static partial class WebRoutes
         var choices = questions.Select((_, index) => (string?)form[$"q{index}"]).ToArray();
         var result = await service.CompleteAsync(token, input, choices);
         return result == Submission.Invalid
-            ? SurveyForm(csrf, context, token, questions, form)
+            ? SurveyForm(csrf, context, token, state.FullName, questions, form)
             : Results.Redirect($"/survey/{Uri.EscapeDataString(token)}");
     }
 
@@ -117,8 +118,9 @@ internal static partial class WebRoutes
     {
         var notice = $"<div class='registration-notice' data-registration-notice role='{(status >= 400 ? "alert" : "status")}' data-tone='{(status >= 400 ? "error" : "success")}' {(message is null ? "hidden" : "")}>{E(message)}" +
             (preview is null ? "" : $" <a href='{E(preview)}'>باز کردن فرم آزمایشی</a>") + "</div>";
-        var form = Form(csrf, context, "/participants", Field("firstName", "نام", value: input?.FirstName, maxLength: 100) +
-            Field("lastName", "نام خانوادگی", value: input?.LastName, maxLength: 100) +
+        var form = Form(csrf, context, "/participants", "<div class='field-pair'>" +
+            Field("firstName", "نام", value: input?.FirstName, maxLength: 100, autofocus: true) +
+            Field("lastName", "نام خانوادگی", value: input?.LastName, maxLength: 100) + "</div>" +
             Field("phone", "شماره موبایل", "tel", input?.PhoneNumber), "ثبت و ارسال دعوت");
         return Panel(context, csrf, "افزودن دانشجو", $"<div data-registration>{notice}{form}</div>", status == 201 ? 200 : status);
     }

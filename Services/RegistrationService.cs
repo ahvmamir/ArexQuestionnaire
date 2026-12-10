@@ -12,7 +12,7 @@ internal sealed record CompleteInput(int BirthYear, string? FieldOfStudy, string
     internal string?[] Choices => [FinancialMarketInterest, AvailableDevice, DailyLearningTime,
         FinancialMarketFamiliarity, Motivation, MonthlyIncome];
 }
-internal sealed record InvitationState(bool Completed, DateTime Expires, int? QuestionnaireId);
+internal sealed record InvitationState(bool Completed, DateTime Expires, int? QuestionnaireId, string FullName);
 internal sealed record InvitationResult(int Id, string Delivery, string? Preview);
 internal sealed record ParticipantSummary(int Id, string FullName, string Phone, DateTime Expires, string Delivery, bool Completed, int? EmployeeId)
 {
@@ -95,7 +95,7 @@ internal sealed class RegistrationService(SurveyDb db, InvitationSms sms)
     {
         var hash = Hash(token);
         return db.Participants.AsNoTracking().Where(row => row.TokenHash == hash)
-            .Select(row => new InvitationState(row.Response != null, row.Expires, row.QuestionnaireId)).SingleOrDefaultAsync();
+            .Select(row => new InvitationState(row.Response != null, row.Expires, row.QuestionnaireId, row.FullName)).SingleOrDefaultAsync();
     }
 
     internal async Task<Submission> CompleteAsync(string token, CompleteInput input, string?[]? selections = null)
@@ -104,7 +104,7 @@ internal sealed class RegistrationService(SurveyDb db, InvitationSms sms)
         if (state is null) return Submission.Missing;
         if (state.Expires <= DateTime.UtcNow) return Submission.Expired;
         if (state.Completed) return Submission.Completed;
-        var currentYear = new PersianCalendar().GetYear(DateTime.Today);
+        var currentYear = CurrentBirthYear;
         var major = input.FieldOfStudy?.Trim();
         var degree = input.EducationLevel?.Trim();
         var job = input.Job?.Trim();
@@ -145,6 +145,7 @@ internal sealed class RegistrationService(SurveyDb db, InvitationSms sms)
     }
 
     private static bool ValidText(string? value, int max) => value is { Length: > 0 } && value.Length <= max;
+    internal static int CurrentBirthYear => new PersianCalendar().GetYear(DateTime.Today);
     private static string NewToken() => Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
     private static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
     internal static string Digits(string value) => string.Concat(value.Select(c => c switch
